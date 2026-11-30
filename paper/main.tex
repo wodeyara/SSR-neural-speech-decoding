@@ -241,7 +241,7 @@ The SSR model was fit across all ten participants and their electrode channels. 
 \begin{figure}[!htb]
     \centering
     \includegraphics[width=\textwidth]{images/SSR_model_fits_all_subjects.png}
-    \caption{Distribution of tracked state-space oscillators versus power spectral density (PSD) across all channels and participants. The left axis shows the average power spectrum (black line; shaded region denotes $\pm$SEM across channels), and the right axis shows the number of oscillator centre frequencies in 5\,Hz bins, for oscillators identified by SOMATA (dark) and high-gamma template oscillators (light). The dips at 50, 100 and 150\,Hz reflect the line-noise notches.}
+    \caption{Distribution of tracked state-space oscillators versus power spectral density (PSD) across all channels and participants. The left axis shows the average power spectrum (black line; shaded region denotes $\pm$SEM across channels), and the right axis shows the number of oscillator centre frequencies in 5\,Hz bins, for oscillators identified by SOMATA (dark blue) and high-gamma template oscillators (light blue). The power axis is logarithmic and scaled separately for each participant. The dips at 50, 100 and 150\,Hz reflect the line-noise notches.}
     \label{fig:model_fits}
 \end{figure}
 
@@ -253,7 +253,7 @@ Expressed as filters (section~\ref{sec:ssr_filters}), SSR oscillators had short 
 \begin{figure}[!htb]
     \centering
     \figorplaceholder[width=\textwidth]{images/ssr_vs_bandpass_filters_sub-01.png}
-    \caption{SSR oscillators as filters, sub-01. (A) Normalized magnitude response of the SSR oscillators of an example channel, with the zero-phase response $|H|^2$ of the 70--170\,Hz band-pass and 20\,Hz low-pass Butterworth filters of the bandpass features (dashed and dotted). (B) Group delay at the response peak versus oscillator frequency for all oscillators of all channels (colour: $-3$\,dB bandwidth); the dashed line marks the delay of the causal Butterworth band-pass at 120\,Hz (7.7\,ms) and the dotted line the 199\,ms delay of the 409-tap FIR filters of the earlier pipeline. (C) Correlation between SSR high-gamma amplitude features and the high-gamma bandpass envelope as a function of the lag of the bandpass envelope (negative: bandpass leads), for the offline zero-phase pipeline of Verwoert et al., the buffered causal pipeline, and the causal FIR filter of the earlier pipeline (mean $\pm$ SEM over 159 high-gamma oscillators).}
+    \caption{SSR oscillators as filters, sub-01. (A) Magnitude response of the SSR oscillators of an example channel (channel 29; each normalized to its maximum), with the zero-phase response $|H|^2$ of the 70--170\,Hz band-pass and 20\,Hz low-pass Butterworth filters of the bandpass features (grey). (B) Group delay at the response peak versus oscillator frequency for all oscillators of all channels (colour: $-3$\,dB bandwidth); the dashed line marks the delay of the causal fourth-order Butterworth band-pass at 120\,Hz (7.7\,ms) and the dotted line the 199\,ms delay of the 409-tap FIR filters of the earlier pipeline. (C) Correlation between the amplitude of the SSR high-gamma oscillators and the high-gamma bandpass envelope of the same channel as a function of the lag of the bandpass envelope (negative: bandpass leads), for the offline zero-phase pipeline of Verwoert et al., the buffered causal pipeline, and the causal FIR filter of the earlier pipeline (mean $\pm$ SEM over 159 high-gamma oscillators).}
     \label{fig:filters}
 \end{figure}
 
@@ -275,7 +275,7 @@ In a single-channel example, the amplitude of the high-gamma SSR oscillator clos
         \includegraphics[width=\textwidth]{images/SSR_bandpass_correlation_grid.png}
         \caption{High-gamma SSR amplitude versus bandpass-envelope correlations.}
     \end{subfigure}
-    \caption{Validation of SSR features against conventional high-gamma bandpass features. (A) Speech energy, broadband iEEG envelope and the amplitude of every SSR oscillator of sub-01, channel 6 (the channel whose high-gamma envelope correlated most with speech energy), each shown with the offline high-gamma bandpass envelope (grey); 5\,s excerpt, $z$-scored. (B) Distribution of the zero-lag Pearson correlations between the amplitude of each high-gamma SSR oscillator and the offline (zero-phase) high-gamma bandpass envelope of its channel; dashed lines mark participant medians.}
+    \caption{Validation of SSR features against conventional high-gamma bandpass features. (A) Speech energy, broadband iEEG envelope and the amplitude of every SSR oscillator of sub-01, channel 6 (the channel whose high-gamma envelope correlated most with speech energy), each shown with the offline high-gamma bandpass envelope (grey); 5\,s excerpt, $z$-scored. Values on the right are the correlations between the oscillator amplitude and the offline high-gamma envelope over the whole recording. (B) Distribution of the zero-lag Pearson correlations between the amplitude of each high-gamma SSR oscillator and the offline (zero-phase) high-gamma bandpass envelope of its channel; dashed lines mark participant medians.}
     \label{fig:ssr_bandpass_validation}
 \end{figure}
 
@@ -304,7 +304,7 @@ In the PLS decoder fitted to all data of a participant (amplitude-only SSR featu
         \caption{Absolute PLS weights by oscillator frequency.}
     \end{subfigure}
 
-    \caption{Frequency-specific relevance of SSR oscillators. (A) Absolute correlation between each oscillator's amplitude feature and the mean log-mel energy 200\,ms later (first 10\,s excluded); dashed and dotted lines mark the means of high-gamma and other oscillators, and the inset gives these means, Cohen's $d$ and the one-sided Mann--Whitney $p$-value. (B) Mean absolute PLS coefficient of each oscillator (averaged over Mel bins and the nine context frames; normalized to the maximum per participant) of a decoder fitted to all data with amplitude-only SSR features, past-only context and the median number of components chosen in the nested cross-validation (title).}
+    \caption{Frequency-specific relevance of SSR oscillators. (A) Absolute correlation between each oscillator's amplitude feature and the mean log-mel energy 200\,ms later (first 10\,s excluded); shading marks the high-gamma range (70--170\,Hz), and dashed and dotted lines the means of high-gamma and other oscillators. (B) Mean absolute PLS coefficient of each oscillator (averaged over Mel bins and the nine context frames; normalized to the maximum per participant) of a decoder fitted to all data with amplitude-only SSR features, past-only context and the median number of components chosen in the nested cross-validation (sub-01 to sub-10: 8, 6, 6, 6, 4, 8, 6, 6, 12 and 8).}
     \label{fig:oscillator_pls}
 \end{figure}
 
@@ -332,7 +332,7 @@ Accuracy varied across consecutive folds in the same way for SSR and bandpass fe
 \begin{figure}[!htb]
     \centering
     \includegraphics[width=\linewidth]{images/main_results.png}
-    \caption{Reconstruction accuracy of SSR and bandpass features ($n=10$ participants). (A) Mean reconstruction correlation with past-only temporal context for each framework and feature level; error bars are 95\% within-participant confidence intervals (Cousineau--Morey). Bandpass amplitude: high-gamma envelope plus low-pass amplitude; matched bandpass: Butterworth filters at the passbands of the SSR oscillators; offline bandpass: whole-recording zero-phase filtering and Hilbert transform as in Verwoert et al.~\cite{dataset}. (B) Paired differences in reconstruction correlation; grey dots are participants, black markers the mean and 95\% confidence interval. (C) Past-only minus symmetric ($\pm200$\,ms) temporal context. BP, bandpass; LF, low-frequency ($<20$\,Hz).}
+    \caption{Reconstruction accuracy of SSR and bandpass features ($n=10$ participants). (A) Mean reconstruction correlation with past-only temporal context for each framework and feature level; error bars are 95\% within-participant confidence intervals (Cousineau--Morey). SSR, buffered bandpass and matched bandpass features are causal. Buffered bandpass: high-gamma and low-pass Butterworth filters applied to a 400\,ms buffer of past data (amplitude: high-gamma envelope plus low-pass amplitude); matched bandpass: Butterworth filters at the passbands of the SSR oscillators, applied in the same way; offline bandpass: whole-recording zero-phase filtering and Hilbert transform as in Verwoert et al.~\cite{dataset}. (B) Paired differences in reconstruction correlation with past-only context; grey dots are participants, dark markers the mean and 95\% confidence interval. (C) Difference between past-only ($-400$ to $0$\,ms) and symmetric ($\pm200$\,ms) temporal context. HG, high gamma; LF, low-frequency ($<20$\,Hz).}
     \label{fig:main_results}
 \end{figure}
 
@@ -365,7 +365,7 @@ Example spectrogram reconstructions for sub-01 are shown in figure~\ref{fig:spec
 \begin{figure}[!htb]
     \centering
     \includegraphics[width=0.70\textwidth]{images/zoomed_spectograms_sub1.png}
-    \caption{Recorded and reconstructed log-mel spectrograms for a 10\,s excerpt of sub-01, with the absolute reconstruction error averaged over Mel bins. Both reconstructions are causal (past-only context): bandpass high gamma with low-frequency amplitude, phase and PAC, and SSR amplitude, phase and PAC. Reconstructions for all participants are shown in appendix~\ref{app:spetrogramsrec}.}
+    \caption{Recorded and reconstructed log-mel spectrograms for a 10\,s excerpt of sub-01, with the absolute reconstruction error averaged over Mel bins. Both reconstructions are causal (past-only context): buffered bandpass features (high gamma with low-frequency amplitude, phase and PAC) and SSR features (amplitude, phase and PAC). Reconstructions for all participants are shown in appendix~\ref{app:spetrogramsrec}.}
     \label{fig:spectrograms}
 \end{figure}
 
@@ -389,7 +389,7 @@ Timing therefore matters on the scale of hundreds of milliseconds but not on the
 \begin{figure}[!htb]
     \centering
     \includegraphics[width=0.95\textwidth]{images/timing_overview.png}
-    \caption{Timing of the features and of the speech-related information. Time is that of the neural activity relative to the audio frame; negative values mean that neural activity precedes the audio. (A) Stretch of neural activity that enters the decoder for one audio frame, measured as the response of the stacked high-gamma features to brief high-gamma bursts (normalized; triangles: centre of mass). The 199\,ms delay of the causal FIR filter of the earlier analysis shifts its symmetric context into the past, so that it covers the same stretch as the past-only context of the main analysis. Vertical bars mark the last neural sample needed to decode the frame; the offline pipeline filters the whole recording. (B) Autocorrelation of the log-mel spectrogram (mean over Mel bins and participants). (C) Reconstruction correlation of a linear decoder that uses a single 50\,ms window per channel at each lag, for delay-free (offline, zero-phase) features: band amplitudes and the low-passed voltage (LMP). Circles mark the lag with the highest group-mean correlation. (D) Reconstruction correlation as a function of the centre of the nine-window, 400\,ms context for delay-free high-gamma amplitude with and without the LMP (PLS, eight components; mean $\pm$ within-participant SEM). Dotted lines and grey bars mark the past-only and the symmetric context. $n=10$ participants in B--D.}
+    \caption{Timing of the features and of the speech-related information. Time is that of the neural activity relative to the audio frame; negative values mean that neural activity precedes the audio. (A) Stretch of neural activity that enters the decoder for one audio frame (grey band), measured as the response of the stacked high-gamma features to brief high-gamma bursts passed through each pipeline (normalized; triangles: centre of mass; SSR: median over the 159 high-gamma oscillators of sub-01). The 199\,ms delay of the causal FIR filter of the earlier analysis shifts its symmetric context into the past, so that it covers the same stretch as the past-only context of the main analysis. Vertical bars and the numbers next to them mark the last neural sample needed to decode the frame, relative to the centre of the audio frame; the offline pipeline filters the whole recording. (B) Autocorrelation of the log-mel spectrogram (mean over Mel bins and participants). (C) Reconstruction correlation of a linear decoder that uses a single 50\,ms window per channel at each lag, for delay-free (offline, zero-phase) features: the Hilbert amplitude in six frequency bands and the low-passed voltage (LMP). Circles mark the lag with the highest group-mean correlation. (D) Reconstruction correlation as a function of the centre of the nine-window, 400\,ms context for delay-free high-gamma amplitude alone (grey) and with the LMP (black; PLS, eight components; mean $\pm$ within-participant SEM). Dotted lines mark the centres and horizontal bars the extent of the past-only and the symmetric context. $n=10$ participants in B--D.}
     \label{fig:timing}
 \end{figure}
 
@@ -498,7 +498,7 @@ Figure~\ref{fig:freq_cluster} shows the participant-level frequency templates us
 \begin{figure}[!htb]
     \centering
     \includegraphics[width=\linewidth]{images/SOMATA_density_templates_all_subjects.png}
-    \caption{Participant-level high-gamma frequency templates. Ticks: high-gamma frequencies identified by SOMATA across channels; black line: Gaussian kernel density (bandwidth 2\,Hz); dashed lines: the two template frequencies selected with SciPy's \texttt{find\_peaks}. Titles give the number of channels that received the template because SOMATA found no high-gamma oscillator of their own}
+    \caption{Participant-level high-gamma frequency templates. Ticks: high-gamma frequencies identified by SOMATA across channels; black line: Gaussian kernel density (bandwidth 2\,Hz); dashed lines: the two template frequencies selected with SciPy's \texttt{find\_peaks}. The template was used for the channels in which SOMATA found no high-gamma oscillator: 10 of 127, 23 of 127, 13 of 127, 8 of 115, 4 of 60, 98 of 127, 7 of 127, 14 of 54, 39 of 117 and 11 of 122 channels in sub-01 to sub-10.}
     \label{fig:freq_cluster}
 \end{figure}
 
@@ -509,8 +509,8 @@ The number of PLS components was selected in every outer training fold by an inn
 
 \begin{figure}[!htb]
     \centering
-\includegraphics[width=\linewidth]{images/hyperparameter.png}
-    \caption{Number of PLS components chosen by the inner cross-validation for each feature set with past-only context, as a percentage of the 100 outer folds (10 participants $\times$ 10 folds).}
+\includegraphics[width=0.75\linewidth]{images/hyperparameter.png}
+    \caption{Number of PLS components chosen by the inner cross-validation for each feature set with past-only context, as a percentage of the 100 outer folds (10 participants $\times$ 10 folds). Buffered and matched: causal bandpass features; offline: bandpass features of Verwoert et al.; HG, high gamma; LP, low pass.}
     \label{fig:opt_n_components}
 \end{figure}
 
@@ -522,7 +522,7 @@ Reconstruction accuracy varied across consecutive validation folds in the same w
 \begin{figure}[!htb]
     \centering
     \includegraphics[width=0.80\linewidth]{images/fold_stability_trends_new.png}
-    \caption{Reconstruction accuracy per validation fold (past-only context; mean over participants) for causal bandpass and SSR feature sets. Each fold is a consecutive segment of approximately 29\,s; the legend gives the slope of a linear fit.}
+    \caption{Reconstruction accuracy per validation fold (past-only context; mean over participants) for buffered bandpass and SSR feature sets. Each fold is a consecutive segment of approximately 29\,s. Slopes of a linear fit over folds were $-0.0025$ (bandpass, high gamma), $-0.0028$ (bandpass, full), $-0.0018$ (SSR, amplitude) and $-0.0021$ (SSR, full) per fold.}
     \label{fig:fold_stability}
 \end{figure}
 
@@ -555,7 +555,7 @@ Reconstruction accuracy varied across consecutive validation folds in the same w
          \figorplaceholder[width=\textwidth]{images/sub-04_spectograms_vertical.png}
          \caption{Sub-04}
      \end{subfigure}
-    \caption{Recorded and reconstructed log-mel spectrograms over the full recording (after the 10\,s initialization segment) for sub-01 to sub-04, with absolute error tracks: causal bandpass (high gamma with low-frequency amplitude, phase and PAC) and causal SSR (amplitude, phase and PAC) reconstructions.}
+    \caption{Recorded and reconstructed log-mel spectrograms over the full recording (after the 10\,s initialization segment) for sub-01 to sub-04, with absolute error tracks (mean over Mel bins): buffered bandpass (high gamma with low-frequency amplitude, phase and PAC) and SSR (amplitude, phase and PAC) reconstructions, both causal.}
     \label{fig:spectrograms_part1}
 \end{figure}
 
@@ -584,7 +584,12 @@ Reconstruction accuracy varied across consecutive validation folds in the same w
          \figorplaceholder[width=\textwidth]{images/sub-08_spectograms_vertical.png}
          \caption{Sub-08}
      \end{subfigure}
-     \hfill
+     \caption{As figure~\ref{fig:spectrograms_part1}, for sub-05 to sub-08.}
+     \label{fig:spectrograms_allpts}
+\end{figure}
+
+\begin{figure}[p]
+     \centering
      \begin{subfigure}[b]{0.48\textwidth}
          \centering
          \figorplaceholder[width=\textwidth]{images/sub-09_spectograms_vertical.png}
@@ -596,8 +601,8 @@ Reconstruction accuracy varied across consecutive validation folds in the same w
          \figorplaceholder[width=\textwidth]{images/sub-10_spectograms_vertical.png}
          \caption{Sub-10}
      \end{subfigure}
-     \caption{As figure~\ref{fig:spectrograms_part1}, for sub-05 to sub-10.}
-     \label{fig:spectrograms_allpts}
+     \caption{As figure~\ref{fig:spectrograms_part1}, for sub-09 and sub-10.}
+     \label{fig:spectrograms_part3}
 \end{figure}
 
 \ack{The authors thank the creators of the public Verwoert et al. dataset and associated baseline codebase. TODO: add any additional acknowledgements required by the journal or institution.}

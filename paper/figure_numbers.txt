@@ -44,3 +44,17 @@ error tracks sub-08: r=0.720; mean |error| bandpass 0.942, SSR 0.927; std ratio 
 error tracks sub-09: r=0.826; mean |error| bandpass 0.954, SSR 0.982; std ratio recon/recorded: bandpass 0.82, SSR 0.82
 error tracks sub-10: r=0.827; mean |error| bandpass 0.709, SSR 0.699; std ratio recon/recorded: bandpass 0.86, SSR 0.88
 error tracks: r = 0.72-0.86 (median 0.81)
+templates sub-01: template frequencies 82, 106 Hz; channels using the template 10/127
+templates sub-02: template frequencies 78, 85 Hz; channels using the template 23/127
+templates sub-03: template frequencies 73, 85 Hz; channels using the template 13/127
+templates sub-04: template frequencies 75, 84 Hz; channels using the template 8/115
+templates sub-05: template frequencies 117, 163 Hz; channels using the template 4/60
+templates sub-06: template frequencies 72, 110 Hz; channels using the template 98/127
+templates sub-07: template frequencies 73, 79 Hz; channels using the template 7/127
+templates sub-08: template frequencies 75, 82 Hz; channels using the template 14/54
+templates sub-09: template frequencies 139, 153 Hz; channels using the template 39/117
+templates sub-10: template frequencies 84, 92 Hz; channels using the template 11/122
+amp_example sub-01 ch 6: oscillator 1.3 Hz, r with offline HG envelope = 0.005
+amp_example sub-01 ch 6: oscillator 5.8 Hz, r with offline HG envelope = 0.017
+amp_example sub-01 ch 6: oscillator 96.1 Hz, r with offline HG envelope = 0.900
+amp_example: sub-01 channel 6

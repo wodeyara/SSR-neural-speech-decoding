@@ -363,3 +363,18 @@ for high gamma, 8.1 ms with the low-pass branch (95th percentile 11.3 ms); stead
 is broad and lies between the two windows that were compared, so the 200 ms shift of the earlier bandpass
 features cost almost nothing on average. Within the main analysis the remaining timing difference between SSR
 and the buffered bandpass is about 10 ms.
+
+## 12. Figure style (`figstyle.py`)
+
+All result figures drawn by the scripts of this repository now use the shared style file (copied from
+`mssr_burstiness/scripts/figstyle.py`): 12-in canvas (narrower figures are drawn on a proportionally narrower canvas
+and included at the same fraction of the text width), 12/14/16 pt text, panel letters, colour by framework (SSR
+blue, buffered bandpass orange, matched bandpass aqua, offline reference grey, earlier FIR pipeline violet), and
+no analysis details inside the panels. Details that were printed in the panels (medians, slopes, component counts,
+template counts, statistics insets, subtitles) were moved to the captions or are in `paper/figure_numbers.txt`.
+No analysis was rerun; figures were redrawn from saved results, features and predictions.
+
+Not restyled (not drawn by these scripts): the two pipeline schematics (Fig. 1), the SOMATA illustration and
+likelihood panels (Fig. 2), the electrode-location figure adapted from Verwoert et al., and unused images in
+`paper/images/`. The appendix spectrogram figure was split in three (four panels per page) because the restyled
+panels are taller.
