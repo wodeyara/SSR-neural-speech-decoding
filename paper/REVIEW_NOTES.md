@@ -378,3 +378,8 @@ Not restyled (not drawn by these scripts): the two pipeline schematics (Fig. 1),
 likelihood panels (Fig. 2), the electrode-location figure adapted from Verwoert et al., and unused images in
 `paper/images/`. The appendix spectrogram figure was split in three (four panels per page) because the restyled
 panels are taller.
+
+Later changes: panel A of the timing figure shows only the pipelines and contexts of the main analysis (buffered
+bandpass, SSR and offline bandpass with past-only context; SSR and offline bandpass with ±200 ms context); the
+earlier FIR pipeline is mentioned in the text only. The sub-01 spectrogram excerpt (formerly Fig. 8) was removed;
+the full-length spectrograms of all participants remain in the appendix.

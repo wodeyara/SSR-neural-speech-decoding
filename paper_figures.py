@@ -6,7 +6,7 @@ report_figures.ipynb, which used the earlier FIR / un-notched version of the ana
     python paper_figures.py --figs all --preds <figure_inputs.py --out> [--out paper/images]
 
 Figures (--figs): model_fits, amp_example, bp_corr, feat_audio, pls_weights, templates, ncomp, stability,
-spectrograms (zoomed sub-01 excerpt + one full-length figure per participant, and the error-track correlations).
+spectrograms (one full-length figure per participant, and the error-track correlations).
 Numbers quoted in the paper are printed and written to <out>/figure_numbers.txt.
 Inputs: results/all and results/sub-XX (main analysis), results/filters (compare_filters.py), somata_results,
 the raw data (model_fits, amp_example), SSR_amp/HG_vw features (amp_example, feat_audio, pls_weights) and the
@@ -390,10 +390,6 @@ def fig_spectrograms(out, preds):
              f'std ratio recon/recorded: bandpass {pb.std() / spec.std():.2f}, SSR {ps.std() / spec.std():.2f}')
         # appendix panels are printed at half the text width: half-width canvas, PNG only (large rasters)
         plot_specs(spec, pb, ps, t0, out, f'{pt}_spectograms_vertical', width=0.5 * fs.W, dpi=200)
-        if pt == 'sub-01':
-            a = min(27500, len(spec) - 1000)
-            plot_specs(spec[a:a + 1000], pb[a:a + 1000], ps[a:a + 1000], t0 + a * ef.frameshift, out,
-                       'zoomed_spectograms_sub1', width=0.7 * fs.W, vector=True)
     note(f'error tracks: r = {min(rs):.2f}-{max(rs):.2f} (median {np.median(rs):.2f})')
 
 

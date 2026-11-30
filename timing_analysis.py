@@ -249,11 +249,12 @@ def plot(out='paper/images/timing_overview'):
     tau = np.arange(xlim[0], xlim[1] + 1, 2.0)
     past, sym = np.arange(-400, 1, 50), np.arange(-200, 201, 50)
     ssr_resp = np.median(k['ssr'] / k['ssr'].max(axis=0), axis=1)
-    rows = [('Causal FIR bandpass,\n±200 ms context', k['causal'][:, 0], sym, fs.VIOLET, 225),
-            ('SSR,\n±200 ms context', ssr_resp, sym, fs.BLUE, 225),
-            ('Buffered bandpass,\npast-only context', k['buffered'][:, 0], past, fs.ORANGE, 25),
+    # the feature sets and temporal contexts of the main analysis
+    rows = [('Buffered bandpass,\npast-only context', k['buffered'][:, 0], past, fs.ORANGE, 25),
             ('SSR,\npast-only context', ssr_resp, past, fs.BLUE, 25),
-            ('Offline bandpass,\npast-only context', k['verwoert'][:, 0], past, fs.OFFLINE, None)]
+            ('Offline bandpass,\npast-only context', k['verwoert'][:, 0], past, fs.OFFLINE, None),
+            ('SSR,\n±200 ms context', ssr_resp, sym, fs.BLUE, 225),
+            ('Offline bandpass,\n±200 ms context', k['verwoert'][:, 0], sym, fs.OFFLINE, None)]
 
     fig = plt.figure(figsize=(fs.W, 13.2))
     gs = fig.add_gridspec(4, 2, height_ratios=[3.5, 1.5, 2.9, 2.4], width_ratios=[1, 0.022], hspace=0.36,
@@ -288,6 +289,8 @@ def plot(out='paper/images/timing_overview'):
     al = L[0]['acorr_lags_ms']
     axB.plot(al, acorr, color=fs.INK, lw=2)
     axB.axhline(0, color=fs.GRID, lw=0.9, zorder=0)
+    zero = dict(color=fs.INK2, lw=0.9)                     # time of the audio frame, in B-D
+    axB.axvline(0, zorder=0, **zero)
     axB.set_ylabel('Correlation')
     axB.set_ylim(-0.1, 1.02)
     axB.set_yticks([0, 0.5, 1])
@@ -305,6 +308,7 @@ def plot(out='paper/images/timing_overview'):
             axC.axhline(i - 0.5, color=fs.SURF, lw=2.5)
         axC.plot([lags[M[i].argmax()]], [i], 'o', ms=8, mfc=fs.SURF, mec=fs.INK, mew=1.2)
         axC.text(-0.02, i, lab[b], transform=axC.get_yaxis_transform(), **rowlab)
+    axC.axvline(0, **zero)
     axC.set_yticks([])
     axC.spines['left'].set_visible(False)
     cb = fig.colorbar(im, cax=cax)
@@ -322,7 +326,7 @@ def plot(out='paper/images/timing_overview'):
         axD.text(centres[-1] + 18, m[-1], name, va='center', fontsize=fs.ANNOT)
     axD.set_ylim(0.3, 0.82)
     for c, txt, y0, ha in ((-200, 'Past-only context', 0.0, 'right'), (0, '±200 ms context', 0.07, 'left')):
-        axD.axvline(c, color=fs.INK2, lw=0.9, ls=':', zorder=0)
+        axD.axvline(c, zorder=0, **(zero if c == 0 else dict(zero, ls=':')))
         axD.axvspan(c - 200, c + 200, ymin=y0, ymax=y0 + 0.045, color=fs.INK2, lw=0)
         axD.annotate(txt, (c - 200 if ha == 'right' else c + 200, y0 + 0.022), xycoords=('data', 'axes fraction'),
                      xytext=(-6 if ha == 'right' else 6, 0), textcoords='offset points', ha=ha, va='center',
