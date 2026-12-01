@@ -4,8 +4,9 @@ Timing of the feature pipelines and of the speech information in the neural sign
 Three analyses (results in results/timing, figure in paper/images/timing_overview.png):
 
 --kernels   Temporal footprint of every high-gamma pipeline, measured with the actual feature code: a synthetic
-            signal with short (30 ms) high-gamma bursts on white noise is passed through extractHG (earlier causal
-            FIR, buffered causal, offline) and through the steady-state SSR filters of all channels of one
+            signal with short (30 ms) high-gamma bursts on white noise is passed through extractHG (buffered
+            causal, offline; the saved kernels also contain the causal FIR of an earlier version of the analysis,
+            which the figure does not show) and through the steady-state SSR filters of all channels of one
             participant. The burst-triggered average of the feature, as a function of (window centre - burst
             centre), shows when a feature responds to neural activity. Summed over the stacked context windows this
             gives the stretch of neural activity that the decoder sees for one audio frame.
@@ -249,15 +250,14 @@ def plot(out='paper/images/timing_overview'):
     tau = np.arange(xlim[0], xlim[1] + 1, 2.0)
     past, sym = np.arange(-400, 1, 50), np.arange(-200, 201, 50)
     ssr_resp = np.median(k['ssr'] / k['ssr'].max(axis=0), axis=1)
-    # the feature sets and temporal contexts of the main analysis
+    # the feature sets and temporal contexts of the main analysis (+-200 ms context: offline pipeline only)
     rows = [('Buffered bandpass,\npast-only context', k['buffered'][:, 0], past, fs.ORANGE, 25),
             ('SSR,\npast-only context', ssr_resp, past, fs.BLUE, 25),
             ('Offline bandpass,\npast-only context', k['verwoert'][:, 0], past, fs.OFFLINE, None),
-            ('SSR,\n±200 ms context', ssr_resp, sym, fs.BLUE, 225),
             ('Offline bandpass,\n±200 ms context', k['verwoert'][:, 0], sym, fs.OFFLINE, None)]
 
-    fig = plt.figure(figsize=(fs.W, 13.2))
-    gs = fig.add_gridspec(4, 2, height_ratios=[3.5, 1.5, 2.9, 2.4], width_ratios=[1, 0.022], hspace=0.36,
+    fig = plt.figure(figsize=(fs.W, 12.5))
+    gs = fig.add_gridspec(4, 2, height_ratios=[2.85, 1.5, 2.9, 2.4], width_ratios=[1, 0.022], hspace=0.36,
                           wspace=0.03, left=0.25, right=0.91, top=0.96, bottom=0.06)
     axA = fig.add_subplot(gs[0, 0])
     axB = fig.add_subplot(gs[1, 0], sharex=axA)

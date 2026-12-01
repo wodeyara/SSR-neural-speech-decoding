@@ -3,18 +3,18 @@ What happens between the bandpass filter and the SSR model?
 
 For one or more participants this script characterises the SSR oscillators as the causal,
 complex (quadrature) LTI filters they become once the Kalman gain has converged
-(see ssr_filter.py), and compares them with the FIR filters of the bandpass baseline:
+(see ssr_filter.py), and compares them with the Butterworth filters of the bandpass features:
 
   A. magnitude responses of the SSR oscillators of an example channel, with the 70-170 Hz
      4th-order Butterworth band-pass (Verwoert et al. 2022; zero-phase |H|^2 and causal |H|)
      and the <20 Hz low-pass overlaid;
   B. -3 dB bandwidth and group delay of every SSR oscillator versus its centre frequency,
-     compared with the group delay of the causal Butterworth band-pass (streaming IIR) and of
-     the 409-tap FIR of the original draft (199 ms);
+     compared with the group delay of the causal Butterworth band-pass (streaming IIR);
   C. lagged correlation between the SSR high-gamma amplitude features and the bandpass
-     high-gamma envelope for the offline Verwoert pipeline (zero-phase, non-causal), the buffered
-     causal pipeline and the causal FIR of the draft: the lag at the peak shows the relative
-     delay of the feature sets;
+     high-gamma envelope for the offline Verwoert pipeline (zero-phase, non-causal) and the buffered
+     causal pipeline: the lag at the peak shows the relative delay of the feature sets (the saved
+     lag curves also contain the causal 409-tap FIR of an earlier version of the analysis, which the
+     figure no longer shows);
   D. cost of a streaming (sample-by-sample) steady-state SSR update for the full montage.
 
 Outputs (in --out): filter_summary_{pt}.csv, lag_xcorr_{pt}.npz, ssr_vs_bandpass_filters_{pt}.png/.pdf,
@@ -178,7 +178,6 @@ def plot(pt, rows, params_list, lags_ms, curves, out):
     cmap = LinearSegmentedColormap.from_list('blues', plt.get_cmap('Blues')(np.linspace(0.3, 1, 256)))
     sc = ax.scatter(fr, gd, c=bw, s=16, cmap=cmap, lw=0)
     _, gd_iir = iir_response(np.arange(0.1, 200, 0.1))
-    ax.axhline(sf.fir_bandpass_group_delay_ms(ef._fir_taps(), FS), color=fs.VIOLET, ls=':', lw=2.2, label='Causal FIR')
     ax.axhline(gd_iir['hg_gd_120_ms'], color=fs.ORANGE, ls='--', lw=1.8, label='Causal Butterworth')
     ax.set_xlabel('Oscillator frequency (Hz)'); ax.set_ylabel('Group delay (ms)')
     ax.set_yscale('log')
@@ -188,8 +187,7 @@ def plot(pt, rows, params_list, lags_ms, curves, out):
     cb.outline.set_visible(False)
     # C: lagged correlation
     ax = axes[2]
-    for t, lab, ls, col in (('verwoert', 'Offline', '-', fs.OFFLINE), ('buffered', 'Buffered causal', '--', fs.ORANGE),
-                            ('causal', 'Causal FIR', ':', fs.VIOLET)):
+    for t, lab, ls, col in (('verwoert', 'Offline', '-', fs.OFFLINE), ('buffered', 'Buffered causal', '--', fs.ORANGE)):
         c = curves[t]; m = c.mean(0); sem = c.std(0) / np.sqrt(len(c))
         ax.fill_between(lags_ms, m - sem, m + sem, color=col, alpha=0.2, lw=0)
         ax.plot(lags_ms, m, ls, color=col, lw=2.2 if ls == ':' else 1.8, label=lab)

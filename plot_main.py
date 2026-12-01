@@ -6,7 +6,8 @@ Main-analysis figure (after merge_results.py):
 A  mean reconstruction correlation (past-only context) per feature level and framework, mean +- 95% within-participant
    CI (Cousineau-Morey: participant means removed across all plotted configurations, Morey's correction);
 B  paired differences (r) for the key contrasts, one dot per participant, mean +- 95% CI;
-C  effect of temporal context: past-only minus +-200 ms, same layout as B.
+C  effect of temporal context for the offline pipeline: past-only minus +-200 ms (the context of the original
+   framework of Verwoert et al.), same layout as B. The causal pipelines use past-only context throughout.
 Style: figstyle.py (SSR blue, buffered bandpass orange, matched bandpass aqua, offline reference grey; markers carry
 identity as well). Analysis details are given in the figure caption.
 """
@@ -42,9 +43,8 @@ CONTRASTS = [  # (label, a, b): a - b
     ('SSR: LF phase − amplitude', ('SSR_phase', 'past'), ('SSR_amp', 'past')),
     ('Buffered: LF phase − HG', ('HG_LP_buf', 'past'), ('HG_buf', 'past')),
 ]
-CONTEXT = [
+CONTEXT = [  # offline pipeline only: past-only versus the +-200 ms context of the original framework
     ('Offline, HG', 'HG_vw'), ('Offline, + LF phase', 'HG_LP_vw'), ('Offline, + PAC', 'HG_LP_PAC_vw'),
-    ('SSR, amplitude', 'SSR_amp'), ('SSR, + LF phase', 'SSR_phase'), ('SSR, + PAC', 'SSR_pac'),
 ]
 
 
@@ -97,7 +97,7 @@ def main():
     args = ap.parse_args()
 
     fig = plt.figure(figsize=(fs.W, 8.4))
-    gs = fig.add_gridspec(2, 2, width_ratios=[1, 0.82], height_ratios=[1.3, 1], hspace=0.5, wspace=0.95,
+    gs = fig.add_gridspec(2, 2, width_ratios=[1, 0.82], height_ratios=[1.75, 0.75], hspace=0.62, wspace=0.95,
                           left=0.08, right=0.985, top=0.94, bottom=0.2)
     ax = fig.add_subplot(gs[:, 0])
     # all plotted configurations as one participants x conditions table (for the within-participant CI)
@@ -134,7 +134,7 @@ def main():
     xr = min(left(axb), left(axc))
     fs.panel(ax, 'A', 'Reconstruction accuracy', x_fig=left(ax))
     fs.panel(axb, 'B', 'Paired differences', x_fig=xr, y_ref=ax)
-    fs.panel(axc, 'C', 'Past-only minus ±200 ms context', x_fig=xr)
+    fs.panel(axc, 'C', 'Past-only minus ±200 ms context, offline', x_fig=xr)
     os.makedirs(os.path.dirname(args.out) or '.', exist_ok=True)
     fs.save(fig, args.out)
     print(f'wrote {args.out}.svg/.pdf/.png')
