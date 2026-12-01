@@ -54,9 +54,10 @@ MAIN_FAMILIES = {
     'C. causal SSR vs offline Verwoert bandpass (past-only) and cost of causal bandpass': [
         ('SSR_amp@past', 'HG_vw@past'), ('SSR_phase@past', 'HG_LP_vw@past'), ('SSR_pac@past', 'HG_LP_PAC_vw@past'),
         ('HG_buf@past', 'HG_vw@past'), ('HG_LP_buf@past', 'HG_LP_vw@past')],
-    'D. temporal context (past-only minus +-200 ms)': [
-        ('HG_vw@past', 'HG_vw@sym'), ('HG_LP_vw@past', 'HG_LP_vw@sym'), ('SSR_amp@past', 'SSR_amp@sym'),
-        ('SSR_phase@past', 'SSR_phase@sym'), ('SSR_pac@past', 'SSR_pac@sym')],
+    # The +-200 ms context is evaluated for the offline pipeline only, as the link to the original
+    # framework of Verwoert et al.; the causal pipelines use past-only context throughout.
+    'D. temporal context, offline bandpass (past-only minus +-200 ms)': [
+        ('HG_vw@past', 'HG_vw@sym'), ('HG_LP_vw@past', 'HG_LP_vw@sym')],
     'E. phase-resolved PAC': [
         ('SSR_pacc@past', 'SSR_pac@past'), ('HG_LP_PACc_buf@past', 'HG_LP_PAC_buf@past')],
 }

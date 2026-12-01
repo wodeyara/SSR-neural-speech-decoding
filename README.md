@@ -29,6 +29,10 @@ To recreate the experiments, run the following scripts.
 * __run_comparisons.py__: Matched SSR-versus-bandpass comparison ladder (bandpass PAC, HG + LP amplitude, delay-compensated filters, bandpass filters matched to the SSR oscillators, past-only temporal context, nested selection of PLS components).
 * __stats_contrasts.py__: Planned-contrast statistics used in the paper (Fisher z, paired t-tests over participants with Benjamini-Hochberg FDR within contrast families, 95% CIs of the differences, corrected resampled t-tests within participants); `--preset main` for the main analysis.
 * __merge_results.py__, __summarize_main.py__, __plot_main.py__: combine per-participant results of the main analysis, write the results table and draw the main figure.
+* __plot_pipeline_schematic.py__: schematic of the decoding pipeline and the feature extractors (paper figure 1).
+* __plot_somata_example.py__: SOMATA initialisation of one example channel (`--fit` needs the data, `--plot` redraws from `results/`).
+* __benchmark_runtime.py__: per-frame cost of the streaming SSR and buffered bandpass pipelines (single core); `--check` compares the streaming SSR features with `extract_features` on real data.
+* __figstyle.py__: shared figure style (font sizes, palette, panel letters, `save` to svg/pdf/png). All result figures are drawn with it and can be redrawn from saved results: `plot_main.py`, `timing_analysis.py --plot`, `compare_filters.py --replot paper/images`, `paper_figures.py`.
 
 ## Paper
 The manuscript lives in `paper/` (`latexmk -pdf main.tex`). `paper/REVIEW_NOTES.md` lists the code review, the verification of the numbers in the manuscript and the open TODOs (marked in red in the PDF).
