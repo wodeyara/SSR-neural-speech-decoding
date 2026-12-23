@@ -129,7 +129,26 @@ def get_eeg(participant, t_start=0, t_segment = 10):
 def run_somata_single_channel(ch, eeg_data, eeg_sr):
     io1 = IterOsc(eeg_data, eeg_sr, noise_start=None, osc_range=7)
     io1.iterate(freq_res=1, plot_fit=False, verbose=False)
+    knee_idx, best_model_for_ch = select_somata_model(io1)
+    returns = {
+        'channel': ch,
+        'knee_n_osc': knee_idx + 1,
+        'logL': io1.ll[knee_idx],
+        'freqs': best_model_for_ch.freq,
+        'damping': best_model_for_ch.a,
+        'sigma2': best_model_for_ch.sigma2,
+        'obs_noise_R': best_model_for_ch.R
+    }
+    del io1
+    del best_model_for_ch
+    gc.collect()
+    return returns
 
+
+def select_somata_model(io1):
+    """Model selection on a fitted IterativeOscillatorModel: log-likelihood knee, at least three oscillators, and at
+    least one high-gamma (70-170 Hz) oscillator where a model up to the search limit provides one.
+    Returns (index into io1.fitted_osc, selected model)."""
     ll_vec = io1.ll
     knee_idx = get_knee(ll_vec)
     best_model_for_ch = io1.get_knee_osc()
@@ -159,22 +178,7 @@ def run_somata_single_channel(ch, eeg_data, eeg_sr):
                 best_model_for_ch = next_model
                 #print(f'found another hg freq at knee_idx +1 (={knee_idx})')
 
-    #print("channel", ch)
-    #print("freqs", best_model_for_ch.freq)
-    
-    returns = {
-        'channel': ch,
-        'knee_n_osc': knee_idx + 1,
-        'logL': ll_vec[knee_idx],
-        'freqs': best_model_for_ch.freq,
-        'damping': best_model_for_ch.a,
-        'sigma2': best_model_for_ch.sigma2, 
-        'obs_noise_R': best_model_for_ch.R 
-    }
-    del io1
-    del best_model_for_ch
-    gc.collect()
-    return returns
+    return knee_idx, best_model_for_ch
 
 def run_somata():
     for participant in pts:
