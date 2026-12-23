@@ -1,0 +1,46 @@
+cff-version: 1.2.0
+message: If you use this code, please cite the paper and the dataset below.
+title: "State-space rhythms for neural speech decoding"
+type: software
+version: 1.0.0
+license: MIT
+repository-code: https://github.com/wodeyara/SSR-neural-speech-decoding
+authors:
+  - family-names: Ponsteen
+    given-names: L.H.
+    affiliation: Maastricht University
+  - family-names: Herff
+    given-names: C.
+    affiliation: Maastricht University
+  - family-names: Wodeyar
+    given-names: A.
+    affiliation: Maastricht University
+preferred-citation:
+  type: unpublished
+  title: "Subject-Specific State-Space Model Derived Oscillatory Features for Neural Speech Decoding"
+  authors:
+    - family-names: Ponsteen
+      given-names: L.H.
+    - family-names: Herff
+      given-names: C.
+    - family-names: Wodeyar
+      given-names: A.
+references:
+  - type: article
+    title: "Dataset of speech production in intracranial electroencephalography"
+    journal: Scientific Data
+    year: 2022
+    volume: 9
+    issue: 1
+    start: "434"
+    doi: 10.1038/s41597-022-01542-9
+    authors:
+      - {family-names: Verwoert, given-names: Maxime}
+      - {family-names: Ottenhoff, given-names: Maarten C.}
+      - {family-names: Goulis, given-names: Sophocles}
+      - {family-names: Colon, given-names: Albert J.}
+      - {family-names: Wagner, given-names: Louis}
+      - {family-names: Tousseyn, given-names: Simon}
+      - {family-names: van Dijk, given-names: Johannes P.}
+      - {family-names: Kubben, given-names: Pieter L.}
+      - {family-names: Herff, given-names: Christian}
