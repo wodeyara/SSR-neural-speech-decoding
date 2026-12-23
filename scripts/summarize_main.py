@@ -3,7 +3,7 @@ Summary table of the main analysis (run_comparisons.py --plan main), after merge
 
     python scripts/summarize_main.py --results results/all [--latex paper/tables/main_results.tex]
 
-Prints, for every feature set and temporal context, the mean reconstruction correlation over participants
+Prints, for every feature set, the mean reconstruction correlation over participants
 (mean over folds and Mel bins per participant), its SD over participants, the per-participant values, the
 chance level (randomResults: correlation of the spectrogram with a copy split at a random point and swapped, as in
 Verwoert et al.) and the n_comp values chosen by the nested cross-validation. With --latex, writes the results table
@@ -18,38 +18,44 @@ import numpy as np
 from ssr_decoding import config
 from ssr_decoding.experiments import load_group_result, participant_means, result_prefix
 
-# (row label, feature set) in table order; rows without a feature set are group headings
+# (row label, feature set, past-only context) in table order; rows without a feature set are group headings.
+# Past-only is -400..0 ms. The +-200 ms context is reported for the offline pipeline only (the original framework of
+# Verwoert et al.).
 ROWS = [
-    ('Causal bandpass (buffered)', None),
-    ('HG', 'HG_buf'),
-    ('HG + LP amplitude', 'HG_LPamp_buf'),
-    ('HG + LP (amplitude + phase)', 'HG_LP_buf'),
-    ('HG + LP + PAC', 'HG_LP_PAC_buf'),
-    ('HG + LP + phase-resolved PAC', 'HG_LP_PACc_buf'),
-    ('HG + LP amplitude + LMP (post hoc)', 'HG_LPamp_LMP_buf'),
-    ('Matched bandpass (buffered)', None),
-    ('Amplitude', 'BPm_amp_buf'),
-    ('Amplitude + phase', 'BPm_phase_buf'),
-    ('Amplitude + phase + PAC', 'BPm_pac_buf'),
-    ('SSR (causal)', None),
-    ('Amplitude', 'SSR_amp'),
-    ('Amplitude + phase', 'SSR_phase'),
-    ('Amplitude + phase + PAC', 'SSR_pac'),
-    ('Amplitude + phase + phase-resolved PAC', 'SSR_pacc'),
-    ('Offline bandpass (Verwoert et al.)', None),
-    ('HG', 'HG_vw'),
-    ('HG + LP (amplitude + phase)', 'HG_LP_vw'),
-    ('HG + LP + PAC', 'HG_LP_PAC_vw'),
+    ('Causal bandpass (buffered)', None, None),
+    ('HG', 'HG_buf', True),
+    ('HG + LP amplitude', 'HG_LPamp_buf', True),
+    ('HG + LP (amplitude + phase)', 'HG_LP_buf', True),
+    ('HG + LP + PAC', 'HG_LP_PAC_buf', True),
+    ('HG + LP + phase-resolved PAC', 'HG_LP_PACc_buf', True),
+    ('HG + LP amplitude + LMP (post hoc)', 'HG_LPamp_LMP_buf', True),
+    ('Matched bandpass (buffered)', None, None),
+    ('Amplitude', 'BPm_amp_buf', True),
+    ('Amplitude + phase', 'BPm_phase_buf', True),
+    ('Amplitude + phase + PAC', 'BPm_pac_buf', True),
+    ('SSR (causal)', None, None),
+    ('Amplitude', 'SSR_amp', True),
+    ('Amplitude + phase', 'SSR_phase', True),
+    ('Amplitude + phase + PAC', 'SSR_pac', True),
+    ('Amplitude + phase + phase-resolved PAC', 'SSR_pacc', True),
+    ('Offline bandpass (Verwoert et al.)', None, None),
+    ('HG', 'HG_vw', True),
+    ('HG + LP (amplitude + phase)', 'HG_LP_vw', True),
+    ('HG + LP + PAC', 'HG_LP_PAC_vw', True),
+    ('Offline bandpass, $\\pm200$\\,ms context (original framework)', None, None),
+    ('HG', 'HG_vw', False),
+    ('HG + LP (amplitude + phase)', 'HG_LP_vw', False),
+    ('HG + LP + PAC', 'HG_LP_PAC_vw', False),
 ]
 
 
-def chance_level(results, name):
-    """Mean chance correlation of a feature set (past-only context) over participants and surrogates, or None."""
-    null = load_group_result(results, name, causal_stack=True, kind='randomResults')
+def chance_level(results, name, causal_stack):
+    """Mean chance correlation of a feature set over participants and surrogates, or None."""
+    null = load_group_result(results, name, causal_stack, kind='randomResults')
     if null is None and (results / 'chance_null.npz').exists():
         # compact copy kept in the repository: null correlations averaged over Mel bins, (participants, 1000)
         compact = np.load(results / 'chance_null.npz')
-        key = result_prefix(name, causal_stack=True)
+        key = result_prefix(name, causal_stack)
         null = compact[key] if key in compact.files else None
     return None if null is None else participant_means(null).mean()
 
@@ -61,41 +67,34 @@ def main():
     args = parser.parse_args()
 
     lines = []
-    print(f'{"feature set":42s} {"past-only":>15s} {"+-200 ms":>15s}   chance   n_comp (past)   per participant (past)')
-    for label, name in ROWS:
+    print(f'{"feature set":42s} {"context":>8s} {"r":>15s}   chance   n_comp   per participant')
+    for label, name, causal in ROWS:
         if name is None:
             print(f'\n{label}')
-            lines.append(f'\\multicolumn{{4}}{{l}}{{\\textit{{{label}}}}} \\\\')
+            lines.append(f'\\multicolumn{{3}}{{l}}{{\\textit{{{label}}}}} \\\\')
             continue
-        cells, cells_tex = [], []
-        for causal in (True, False):
-            result = load_group_result(args.results, name, causal)
-            if result is None:
-                cells.append('-')
-                cells_tex.append('--')
-                continue
+        cell, cell_tex, per_participant = '-', '--', ''
+        result = load_group_result(args.results, name, causal)
+        if result is not None:
             means = participant_means(result)
             sd = means.std(ddof=1) if len(means) > 1 else 0.0
-            cells.append(f'{means.mean():.3f} +- {sd:.3f}')
-            cells_tex.append(f'${means.mean():.3f} \\pm {sd:.3f}$')
-
-        past = load_group_result(args.results, name, causal_stack=True)
-        per_participant = '' if past is None else ' '.join(f'{x:.3f}' for x in participant_means(past))
-        chance = chance_level(args.results, name)
-        n_comp = load_group_result(args.results, name, causal_stack=True, kind='nComp')
+            cell, cell_tex = f'{means.mean():.3f} +- {sd:.3f}', f'${means.mean():.3f} \\pm {sd:.3f}$'
+            per_participant = ' '.join(f'{x:.3f}' for x in means)
+        chance = chance_level(args.results, name, causal)
+        n_comp = load_group_result(args.results, name, causal, kind='nComp')
         n_comp_range = '-' if n_comp is None else f'{int(np.median(n_comp))} [{n_comp.min()}-{n_comp.max()}]'
         print(
-            f'  {label:40s} {cells[0]:>15s} {cells[1]:>15s}   {"-" if chance is None else f"{chance:.3f}":>6s}   '
-            f'{n_comp_range:>13s}   {per_participant}'
+            f'  {label:40s} {"past" if causal else "sym":>8s} {cell:>15s}   '
+            f'{"-" if chance is None else f"{chance:.3f}":>6s}   {n_comp_range:>6s}   {per_participant}'
         )
         n_comp_tex = '--' if n_comp is None else f'{np.median(n_comp):g}'
-        lines.append(f'\\quad {label} & {cells_tex[0]} & {cells_tex[1]} & {n_comp_tex} \\\\')
+        lines.append(f'\\quad {label} & {cell_tex} & {n_comp_tex} \\\\')
 
     if args.latex:
         args.latex.parent.mkdir(parents=True, exist_ok=True)
         args.latex.write_text(
-            '% generated by summarize_main.py\n\\begin{tabular}{lccc}\n\\toprule\n'
-            '\\textbf{Feature set} & \\textbf{Past-only} & \\textbf{$\\pm200$\\,ms} & \\textbf{PLS comp.} \\\\\n'
+            '% generated by summarize_main.py\n\\begin{tabular}{lcc}\n\\toprule\n'
+            '\\textbf{Feature set} & \\textbf{Reconstruction $r$} & \\textbf{PLS comp.} \\\\\n'
             '\\midrule\n' + '\n'.join(lines) + '\n\\bottomrule\n\\end{tabular}\n'
         )
         print(f'\nwrote {args.latex}')

@@ -111,22 +111,47 @@ def get_eeg(participant, t_start=0, t_segment=10):
 
 def run_somata_single_channel(ch, eeg_data, eeg_sr):
     """
-    Fit the oscillators of one channel with the iterative oscillator model of SOMATA.
-
-    SOMATA adds one oscillator per iteration; the model at the knee of the log-likelihood is chosen, with three
-    exceptions: at least three oscillators are kept; if the chosen model has no high-gamma oscillator, the first model
-    whose newest oscillator is in the high-gamma range is used; and the next model is used if it adds another
-    high-gamma oscillator that is more than 5 Hz away from all others.
+    Fit the oscillators of one channel with the iterative oscillator model of SOMATA (at most seven iterations) and
+    select a model with select_somata_model.
 
     Returns
     -------
     dict with channel, knee_n_osc (number of oscillators), logL, freqs, damping, sigma2 and obs_noise_R
     """
     from somata.oscillator_search import IterativeOscillatorModel
-    from somata.oscillator_search.helper_functions import get_knee
 
     search = IterativeOscillatorModel(eeg_data, eeg_sr, noise_start=None, osc_range=7)
     search.iterate(freq_res=1, plot_fit=False, verbose=False)
+    selected, model = select_somata_model(search)
+    result = {
+        'channel': ch,
+        'knee_n_osc': selected + 1,
+        'logL': search.ll[selected],
+        'freqs': model.freq,
+        'damping': model.a,
+        'sigma2': model.sigma2,
+        'obs_noise_R': model.R,
+    }
+    del search, model
+    gc.collect()
+    return result
+
+
+def select_somata_model(search):
+    """
+    Model selection on a fitted SOMATA IterativeOscillatorModel, which adds one oscillator per iteration.
+
+    The model at the knee of the log-likelihood is chosen, with three exceptions: at least three oscillators are kept;
+    if the chosen model has no high-gamma (70-170 Hz) oscillator, the first model whose newest oscillator is in the
+    high-gamma range is used; and the next model is used if it adds another high-gamma oscillator that is more than
+    5 Hz away from all others.
+
+    Returns
+    -------
+    index into search.fitted_osc, selected model
+    """
+    from somata.oscillator_search.helper_functions import get_knee
+
     knee_idx = get_knee(search.ll)
     model = search.get_knee_osc()
 
@@ -147,19 +172,7 @@ def run_somata_single_channel(ch, eeg_data, eeg_sr):
         if is_high_gamma(newest) and np.all(np.abs(model.freq - newest) > 5):
             knee_idx += 1
             model = next_model
-
-    result = {
-        'channel': ch,
-        'knee_n_osc': knee_idx + 1,
-        'logL': search.ll[knee_idx],
-        'freqs': model.freq,
-        'damping': model.a,
-        'sigma2': model.sigma2,
-        'obs_noise_R': model.R,
-    }
-    del search, model
-    gc.collect()
-    return result
+    return knee_idx, model
 
 
 def run_somata(n_jobs=4):

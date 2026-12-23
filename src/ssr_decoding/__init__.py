@@ -12,7 +12,7 @@ experiments             definitions of all feature sets, the main analysis plan 
 notebookfunctions       SOMATA initialisation, high-gamma templates and helpers used by the notebooks
 MelFilterBank           mel filter bank
 reconstructWave         waveform synthesis with the Griffin-Lim algorithm
-plotting                colours and axis style of the figures
+figstyle                shared style of the figures (font sizes, palette, panel letters, saving)
 """
 
 __version__ = '1.0.0'

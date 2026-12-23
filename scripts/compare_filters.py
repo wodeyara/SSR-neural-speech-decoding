@@ -9,22 +9,22 @@ complex (quadrature) LTI filters they become once the Kalman gain has converged
      4th-order Butterworth band-pass and the <20 Hz low-pass (Verwoert et al. 2022; zero-phase |H|^2)
      overlaid;
   B. group delay and -3 dB bandwidth of every SSR oscillator versus its centre frequency,
-     compared with the group delay of the causal Butterworth band-pass (streaming IIR) and of
-     the 409-tap FIR of the original draft (199 ms);
+     compared with the group delay of the causal Butterworth band-pass (streaming IIR);
   C. lagged correlation between the SSR high-gamma amplitude features and the bandpass
-     high-gamma envelope for the offline Verwoert pipeline (zero-phase, non-causal), the buffered
-     causal pipeline and the causal FIR of the draft: the lag at the peak shows the relative
-     delay of the feature sets;
+     high-gamma envelope for the offline Verwoert pipeline (zero-phase, non-causal) and the buffered
+     causal pipeline: the lag at the peak shows the relative delay of the feature sets (the saved
+     lag curves also contain the causal 409-tap FIR of an earlier version of the analysis, which the
+     figure does not show);
   D. (printed) cost of a streaming (sample-by-sample) steady-state SSR update for the full montage.
 
 Outputs (in --out): filter_summary_{pt}.csv, pac_redundancy_{pt}.npy, lag_xcorr_{pt}.npz,
-ssr_vs_bandpass_filters_{pt}.png/.pdf, and a printed summary.
+ssr_vs_bandpass_filters_{pt}.svg/.pdf/.png, and a printed summary.
 
     export SSR_PATH_BIDS=/path/to/SingleWordProductionDutch-iBIDS
     python scripts/compare_filters.py --pts sub-01 --out results/filters
     # from existing outputs, without the dataset:
-    python scripts/compare_filters.py --aggregate --pts sub-01 sub-02 ... --out results/filters   # group summary
-    python scripts/compare_filters.py --plot-only --pts sub-01 --out results/filters              # redraw the figure
+    python scripts/compare_filters.py --aggregate --pts sub-01 sub-02 ... --out results/filters    # group summary
+    python scripts/compare_filters.py --replot paper/images --pts sub-01 --out results/filters     # redraw the figure
 """
 
 import argparse
@@ -35,12 +35,13 @@ from pathlib import Path
 import matplotlib.pyplot as plt
 import numpy as np
 import scipy.signal
+from matplotlib.colors import LinearSegmentedColormap
 
 from ssr_decoding import config
 from ssr_decoding import extract_features as ef
+from ssr_decoding import figstyle as fs
 from ssr_decoding import notebookfunctions as nf
 from ssr_decoding import ssr_filter as sf
-from ssr_decoding.plotting import COLOR_BUFFERED, COLOR_DRAFT, COLOR_OFFLINE, INK, MUTED, style_axes
 
 FS = ef.sr
 F_AXIS = np.arange(0.1, 200, 0.1)  # Hz, for the filter responses
@@ -175,78 +176,66 @@ def example_channel(params_list):
     return max(range(len(params_list)), key=rank)
 
 
-def plot_responses(ax, pt, params_list):
-    """A: magnitude responses of the oscillators of an example channel and of the Butterworth filters."""
-    ch = example_channel(params_list)
-    freqs = np.asarray(params_list[ch]['freqs'])
+def plot_responses(ax, params_list, ch):
+    """A: magnitude responses of the oscillators of channel ch and of the Butterworth filters."""
     H = np.abs(sf.frequency_response(params_list[ch], F_AXIS))
     H_iir, _ = iir_response(F_AXIS)
-    shades = plt.get_cmap('Blues')(np.linspace(0.45, 0.95, len(freqs)))  # light to dark with frequency
-    for color, j in zip(shades, np.argsort(freqs)):
-        peak = np.argmax(H[j])
-        ax.plot(F_AXIS, H[j] / H[j, peak], lw=1.6, color=color)
-        ax.text(F_AXIS[peak], 1.02, f'{freqs[j]:.0f}', ha='center', va='bottom', fontsize=8, color=INK)
-    for kind, ls, label in (('hg', '--', '70–170 Hz bandpass'), ('lp', ':', '< 20 Hz low-pass')):
-        ax.plot(F_AXIS, np.abs(H_iir[kind]) ** 2, ls, color=COLOR_OFFLINE, lw=1.8, label=f'Butterworth {label}')
-    ax.plot([], [], color=shades[-2], lw=1.6, label='SSR oscillators (frequency in Hz)')
-    ax.set(xlim=(0, 200), ylim=(-0.02, 1.12), xlabel='Frequency (Hz)', ylabel='Normalized magnitude')
-    ax.set_title(f'A  Filters of {pt}, channel {ch}', loc='left', fontsize=10)
+    for j, h in enumerate(H):
+        ax.plot(F_AXIS, h / h.max(), color=fs.BLUE, lw=1.8, label='SSR oscillators' if j == 0 else None)
+    ax.plot(F_AXIS, np.abs(H_iir['hg']) ** 2, '--', color=fs.OFFLINE, lw=1.8, label='Band-pass 70–170 Hz')
+    ax.plot(F_AXIS, np.abs(H_iir['lp']) ** 2, ':', color=fs.OFFLINE, lw=2.2, label='Low-pass 20 Hz')
+    ax.set(xlim=(0, 200), ylim=(0, 1.05), xlabel='Frequency (Hz)', ylabel='Normalized gain')
 
 
-def plot_delays(fig, ax, rows):
+def plot_delays(ax, rows):
     """B: group delay versus centre frequency of all oscillators."""
     freq, delay, bandwidth = columns(rows, 'freq', 'group_delay_ms', 'bandwidth')
-    order = np.argsort(bandwidth)
-    points = ax.scatter(
-        freq[order], delay[order], c=bandwidth[order], s=12, cmap='Blues', vmin=-40, vmax=200, ec=MUTED, lw=0.2
-    )
-    fir_delay = sf.fir_bandpass_group_delay_ms(ef.fir_taps(), FS)
-    iir_delay = iir_response(F_AXIS)[1]['at_120_hz']
-    for y, ls, label in (
-        (fir_delay, ':', f'409-tap FIR: {fir_delay:.0f} ms'),
-        (iir_delay, '--', f'Butterworth: {iir_delay:.1f} ms'),
-    ):
-        ax.axhline(y, color=INK, ls=ls, lw=1.2)
-        ax.annotate(label, (1, y), xycoords=('axes fraction', 'data'), xytext=(0, 3), textcoords='offset points',
-                    ha='right', va='bottom', fontsize=8, color=INK)  # fmt: skip
-    ax.set(yscale='log', xlabel='SSR oscillator frequency (Hz)', ylabel='Group delay at the peak (ms)')
-    ax.set_title('B  Delay of all SSR oscillators', loc='left', fontsize=10)
-    bar = fig.colorbar(points, ax=ax, label='−3 dB bandwidth (Hz)', extend='max', boundaries=np.arange(0, 201))
-    bar.set_ticks([0, 50, 100, 150, 200])
+    cmap = LinearSegmentedColormap.from_list('blues', plt.get_cmap('Blues')(np.linspace(0.3, 1, 256)))
+    points = ax.scatter(freq, delay, c=bandwidth, s=16, cmap=cmap, lw=0)
+    ax.axhline(iir_response(F_AXIS)[1]['at_120_hz'], color=fs.ORANGE, ls='--', lw=1.8, label='Causal Butterworth')
+    ax.set(yscale='log', xlabel='Oscillator frequency (Hz)', ylabel='Group delay (ms)')
+    bar = plt.colorbar(points, ax=ax, pad=0.03)
+    bar.set_label('−3 dB bandwidth (Hz)')
     bar.outline.set_visible(False)
 
 
 def plot_lags(ax, lags_ms, curves):
     """C: lagged correlation between SSR high-gamma amplitudes and the bandpass envelopes."""
-    for timing, label, color, ls in (
-        ('verwoert', 'offline (zero-phase)', COLOR_OFFLINE, '-'),
-        ('buffered', 'buffered (causal)', COLOR_BUFFERED, '--'),
-        ('causal', 'causal FIR (earlier pipeline)', COLOR_DRAFT, ':'),
+    for timing, label, ls, color in (
+        ('verwoert', 'Offline', '-', fs.OFFLINE),
+        ('buffered', 'Buffered causal', '--', fs.ORANGE),
     ):
         mean = curves[timing].mean(0)
         sem = curves[timing].std(0) / np.sqrt(len(curves[timing]))
-        peak = lags_ms[np.argmax(mean)]
-        ax.plot(lags_ms, mean, ls, color=color, lw=1.8, label=f'{label}: peak {peak:+.0f} ms'.replace('-1', '−1'))
-        ax.fill_between(lags_ms, mean - sem, mean + sem, color=color, alpha=0.25, lw=0)
-    ax.axvline(0, color=MUTED, lw=0.8)
-    ax.set(xlabel='Lag of bandpass relative to SSR (ms)', ylabel='Correlation (mean over oscillators)')
-    ax.set_title('C  SSR versus bandpass amplitude', loc='left', fontsize=10)
+        ax.fill_between(lags_ms, mean - sem, mean + sem, color=color, alpha=0.2, lw=0)
+        ax.plot(lags_ms, mean, ls, color=color, lw=1.8, label=label)
+    ax.axvline(0, color=fs.GRID, lw=0.9, zorder=0)
+    ax.set(xlabel='Lag of bandpass envelope (ms)', ylabel='Correlation')
 
 
 def plot(pt, rows, params_list, lags_ms, curves, out):
-    """Figure of one participant (panels A-C of the module docstring)."""
-    fig, axes = plt.subplots(1, 3, figsize=(11, 3.9))
-    plot_responses(axes[0], pt, params_list)
-    plot_delays(fig, axes[1], rows)
+    """Figure of one participant (panels A-C of the module docstring); analysis details are in the caption."""
+    fs.apply()
+    fig, axes = plt.subplots(
+        1, 3, figsize=(fs.W, 4.9), gridspec_kw=dict(wspace=0.42, left=0.07, right=0.985, top=0.9, bottom=0.34)
+    )
+    ch = example_channel(params_list)
+    plot_responses(axes[0], params_list, ch)
+    plot_delays(axes[1], rows)
     plot_lags(axes[2], lags_ms, curves)
-    for ax in axes:
-        style_axes(ax)
-    for ax in (axes[0], axes[2]):  # below the axes, so that the legend never covers data
-        ax.legend(fontsize=8, frameon=False, loc='upper center', bbox_to_anchor=(0.5, -0.2), ncol=1)
-    fig.tight_layout()
-    for extension in ('png', 'pdf'):
-        fig.savefig(out / f'ssr_vs_bandpass_filters_{pt}.{extension}', dpi=300)
+    for ax, letter, title in zip(axes, 'ABC', ('Frequency response', 'Group delay', 'Envelope correlation by lag')):
+        ax.legend(loc='upper left', bbox_to_anchor=(0.0, -0.24), borderaxespad=0)  # below, never covering data
+        fs.panel(ax, letter, title, dx=-52)
+    fs.save(fig, out / f'ssr_vs_bandpass_filters_{pt}')
     plt.close(fig)
+    print(f'{pt}: example channel {ch}; wrote ssr_vs_bandpass_filters_{pt}')
+
+
+def replot(pt, results, out):
+    """Redraw the figure from the saved outputs of analyse() (no data needed)."""
+    rows = read_filter_summary(results / f'filter_summary_{pt}.csv')
+    saved = np.load(results / f'lag_xcorr_{pt}.npz')
+    plot(pt, rows, nf.get_initParams(pt), saved['lags_ms'], saved, out)
 
 
 # ----------------------------------------------------------------------------------------------------------------
@@ -365,18 +354,17 @@ def main():
     parser.add_argument('--out', type=Path, default=config.results_dir() / 'filters')
     parser.add_argument('--no-lag', action='store_true', help='skip the lagged-correlation analysis and the figure')
     parser.add_argument('--aggregate', action='store_true', help='only summarise existing outputs in --out over --pts')
-    parser.add_argument('--plot-only', action='store_true', help='only redraw the figures from existing outputs')
+    parser.add_argument(
+        '--replot', type=Path, metavar='DIR', help='only redraw the figures of --pts from --out and write them to DIR'
+    )
     args = parser.parse_args()
-    plt.switch_backend('Agg')
     args.out.mkdir(parents=True, exist_ok=True)
     if args.aggregate:
         aggregate(args.out, args.pts)
         return
     for pt in args.pts:
-        if args.plot_only:
-            saved = np.load(args.out / f'lag_xcorr_{pt}.npz')
-            rows = read_filter_summary(args.out / f'filter_summary_{pt}.csv')
-            plot(pt, rows, nf.get_initParams(pt), saved['lags_ms'], saved, args.out)
+        if args.replot:
+            replot(pt, args.out, args.replot)
         else:
             analyse(pt, args.out, lag=not args.no_lag)
 

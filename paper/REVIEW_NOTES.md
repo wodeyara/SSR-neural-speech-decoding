@@ -327,7 +327,7 @@ per-participant spectrograms (all ten, ~250 kB each) and error-track correlation
 Predictions are recomputed with the per-fold n_comp of the nested runs and match the committed results exactly.
 
 ## 10. Open TODOs (in order of importance)
-1. SOMATA illustration figures (`somata_example.png`, `somata_likelihood_a/b.png`) are schematic and were not regenerated.
+1. ~~SOMATA illustration figures are schematic and were not regenerated.~~ Done in §13 (`plot_somata_example.py`).
 2. Optional: extend the PLS grid down to 2 components for the HG-only sets; Kalman-smoother (offline) SSR as the non-causal
    SSR reference; LMP as a planned feature set in a confirmatory analysis.
 3. Forward-chaining stability analysis (train early, test later) if parameter stability is to be claimed strongly.
@@ -369,28 +369,74 @@ is broad and lies between the two windows that were compared, so the 200 ms shif
 features cost almost nothing on average. Within the main analysis the remaining timing difference between SSR
 and the buffered bandpass is about 10 ms.
 
-## 12. Restructuring of the repository
+## 12. Figure style (`figstyle.py`)
 
-The code was reorganised into a package, scripts, notebooks and tests. All numerical outputs of the scripts are identical to those of the
-previous version on synthetic recordings, the oscillator parameters of all participants are identical, and the committed results still give the
-same tables (checked by `tests/`).
+All result figures drawn by the scripts of this repository now use the shared style file (copied from
+`mssr_burstiness/scripts/figstyle.py`): 12-in canvas (narrower figures are drawn on a proportionally narrower canvas
+and included at the same fraction of the text width), 12/14/16 pt text, panel letters, colour by framework (SSR
+blue, buffered bandpass orange, matched bandpass aqua, offline reference grey, earlier FIR pipeline violet), and
+no analysis details inside the panels. Details that were printed in the panels (medians, slopes, component counts,
+template counts, statistics insets, subtitles) were moved to the captions or are in `paper/figure_numbers.txt`.
+No analysis was rerun; figures were redrawn from saved results, features and predictions.
+
+Not restyled (not drawn by these scripts): the two pipeline schematics (Fig. 1), the SOMATA illustration and
+likelihood panels (Fig. 2), the electrode-location figure adapted from Verwoert et al., and unused images in
+`paper/images/`. The appendix spectrogram figure was split in three (four panels per page) because the restyled
+panels are taller.
+
+Later changes: panel A of the timing figure shows only the pipelines and contexts of the main analysis (buffered
+bandpass, SSR and offline bandpass with past-only context; SSR and offline bandpass with ±200 ms context); the
+earlier FIR pipeline is mentioned in the text only. The sub-01 spectrogram excerpt (formerly Fig. 8) was removed;
+the full-length spectrograms of all participants remain in the appendix.
+
+## 13. Standalone revision (no references to the earlier draft)
+
+The paper now describes only the pipelines of the present analysis. Removed from the text, figures and tables:
+the 409-tap causal FIR bandpass of the earlier draft (filter figure B/C, timing methods and footprint, Results and
+Latency discussion), the SSR models with the ±200 ms context (Table 2 column, contrast family D, main-results
+panel C, timing panel A), the earlier un-notched SOMATA run (39 % template channels), the earlier non-nested PLS
+search, the "pilot participant" streaming-IIR comparison and the rerun of the old pipeline. The ±200 ms context is
+kept for the offline Verwoert pipeline only, as the link to the original framework (family D now has two contrasts,
+p_FDR = 0.236 for both; families A, B, C and E are unchanged because the correction is within family).
+
+* Fig. 1 is a new schematic of this paper's pipeline and the four feature extractors (`plot_pipeline_schematic.py`),
+  replacing the figures adapted from Angrick et al. 2021 and Wodeyar et al. 2021.
+* Fig. 2 (SOMATA) was regenerated with the current pipeline for sub-01 channel 29 (`plot_somata_example.py`; fit in
+  `results/somata_example_sub-01_ch029.npz`). The rerun reproduces the committed SOMATA model exactly. The old
+  images were from the un-notched pipeline (notches only at 50/150/250/350/450 Hz). The example shows the
+  high-gamma rule: the knee model (3 oscillators) tops out at 69.7 Hz, so the search moves on; the 5-oscillator model
+  is selected by the one-model look-ahead. That look-ahead rule (next model adds a high-gamma oscillator > 5 Hz away
+  from all selected ones) is in `run_somata_single_channel` but was missing from Methods and Algorithm 1; both now
+  state it. The selection rule now lives in `notebookfunctions.select_somata_model` (behaviour unchanged).
+* Runtime: the Apple M1 per-sample Kalman benchmark (earlier implementation) is replaced by a streaming benchmark
+  of what the paper uses (`benchmark_runtime.py`, results in `results/timing/runtime_streaming.csv`; one core,
+  2.3 GHz Xeon VM, Python 3.13, NumPy 2.5, SciPy 1.18). Per 10 ms frame: SSR state update + window features +
+  stacking/read-out 0.40-1.38 ms (median 1.05, p95 at most 2.1); buffered bandpass 3.2-6.9 ms (median 6.3, p95 up
+  to 10.1). The streaming SSR features equal the offline extractor on sub-01 (max relative difference 1e-13).
+* Appendix B: the per-participant template counts and the description of the template peaks were from the earlier
+  pipeline (428 channels); they now match Methods and the template figure (227 channels).
+* Methods state that all SSR features were computed with the steady-state filter (the `run_comparisons.py` default).
+* Unused images removed from `paper/images/`.
+
+## 14. Restructuring of the repository
+
+The code was reorganised into a package (`src/ssr_decoding/`), scripts, notebooks and tests; `docs/REPRODUCING.md` lists the command for every
+table and figure. The style file is `src/ssr_decoding/figstyle.py`, an unchanged copy. All tables, quoted numbers and figures are identical to
+those of the version before the restructuring, on the committed results and on synthetic recordings.
 
 **Corrected in the manuscript**
 
 | Where | Was | Now | Source |
 |---|---|---|---|
-| Appendix B, channels that received the template | 50, 62, 17, 45, 7, 114, 7, 15, 60, 51 (draft) | 10, 23, 13, 8, 4, 98, 7, 14, 39, 11 (sum 227, as in Methods) | `get_initParams` |
-| Appendix B, description of the template frequencies | frequencies of the draft | current templates | `build_density_template` |
 | Results, oscillators with a delay above 500 ms | below 3 Hz | below 4 Hz (three lie at 3.2–3.5 Hz) | `results/filters/filter_summary_*.csv` |
 | Results, causal − offline HG, 95% CI | −0.007 to −0.001 | −0.006 to −0.001 | Table 3 |
-| Results, SSR amplitude + phase, past-only − ±200 ms | −0.012 | −0.011 | Table 3 |
+| Results, runtime of the SSR state update | 0.14–0.53 ms | 0.14–0.52 ms (maximum 0.52499) | `results/timing/runtime_streaming.csv` |
+| Results, model selection: smallest / largest number of components | 13.6% / 7.3% (included the SSR sets with ±200 ms) | 15.5% / 6.9% (feature sets of Table 2) | `results/all/*nComp.npy` |
+| Appendix C, largest number of components | 7% of all folds | 5% of the folds in Figure 11 | `results/all/*nComp.npy` |
 | Limitations, amplitude-only SSR − HG per participant | from −0.029 | from −0.030 | `results/all` |
 
-Figures 2 and 15 and Appendix C are now referred to in the text, and every figure appears before the references.
+Appendix C and Figures 13–15 are now referred to in the text, all figures appear before the acknowledgements, plots are included as vector
+graphics, and the open points of the back matter are marked as red TODOs like the others.
 
-**To check:** the text gives 0.095 ms (95th percentile 0.117 ms) for the streaming SSR update of sub-01; the saved benchmark
-(`results/timing/speed_sub-01.npy`) has 0.105 ms (0.142 ms). Both are single runs on a shared machine.
-
-**Images** were renamed to describe their content, e.g. `SSR_model_fits_all_subjects.png` → `ssr_model_fits.png`,
-`hyperparameter.png` → `pls_component_selection.png`, `sub-01_spectograms_vertical.png` → `spectrograms_sub-01.png`. Images that the paper
-does not use are in `paper/images/archive/`. Figure 4 (`compare_filters.py`) was redrawn from the same data with the colours of the other figures.
+**Images** were renamed to describe their content, e.g. `SSR_model_fits_all_subjects` → `ssr_model_fits`, `hyperparameter` →
+`pls_component_selection`, `sub-01_spectograms_vertical` → `spectrograms_sub-01`.

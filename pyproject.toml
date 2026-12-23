@@ -52,7 +52,10 @@ addopts = "-ra"
 [tool.ruff]
 line-length = 120
 src = ["src", "scripts", "tests"]
-extend-exclude = ["*.ipynb"]
+extend-exclude = [
+    "*.ipynb",
+    "src/ssr_decoding/figstyle.py", # verbatim copy of the author's style file, kept in sync with its source
+]
 
 [tool.ruff.format]
 quote-style = "single"

@@ -8,8 +8,11 @@ import numpy as np
 import pytest
 from scipy import stats
 
+import compare_filters
 import merge_results
 import plot_main
+import plot_pipeline_schematic
+import plot_somata_example
 import stats_contrasts
 import summarize_main
 from ssr_decoding import config, experiments, ssr_filter
@@ -57,9 +60,24 @@ def test_results_table_of_the_paper(monkeypatch, tmp_path):
     assert out.read_text() == (ROOT / 'paper/tables/main_results.tex').read_text()
 
 
-def test_main_figure(monkeypatch, tmp_path):
-    run(monkeypatch, plot_main, '--results', RESULTS, '--out', tmp_path / 'main')
-    assert (tmp_path / 'main.png').stat().st_size > 0
+@pytest.mark.parametrize(
+    'script, arguments, name',
+    [
+        (plot_main, ['--results', RESULTS, '--out', 'FOLDER/main_results'], 'main_results'),
+        (plot_pipeline_schematic, ['--out', 'FOLDER/pipeline_schematic'], 'pipeline_schematic'),
+        (plot_somata_example, ['--plot', '--out', 'FOLDER/somata_example'], 'somata_example'),
+        (
+            compare_filters,
+            ['--replot', 'FOLDER', '--pts', 'sub-01', '--out', ROOT / 'results/filters'],
+            'ssr_vs_bandpass_filters_sub-01',
+        ),
+    ],
+)
+def test_figures_from_committed_results(script, arguments, name, monkeypatch, tmp_path):
+    run(monkeypatch, script, *(str(a).replace('FOLDER', str(tmp_path)) for a in arguments))
+    for extension in ('svg', 'pdf', 'png'):
+        assert (tmp_path / f'{name}.{extension}').stat().st_size > 0
+        assert (ROOT / f'paper/images/{name}.{extension}').exists()
 
 
 def test_merged_results_equal_the_participant_results(monkeypatch, tmp_path):

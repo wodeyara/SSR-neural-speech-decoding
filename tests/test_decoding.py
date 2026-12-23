@@ -1,6 +1,8 @@
 """From the recording to decoding results, with SOMATA parameters written by the test."""
 
 import json
+import sys
+from types import ModuleType, SimpleNamespace
 
 import numpy as np
 import pytest
@@ -26,6 +28,30 @@ def write_somata_results(folder, participant='sub-01'):
 def test_missing_recording_is_explained(workspace):
     with pytest.raises(FileNotFoundError, match='SSR_PATH_BIDS'):
         config.recording_file('sub-99', 'ieeg.nwb')
+
+
+@pytest.mark.parametrize(
+    'knee, added, selected',
+    [
+        (3, [5, 90, 20, 30, 40], 3),  # model at the knee
+        (0, [5, 90, 20, 30, 40], 2),  # at least three oscillators
+        (2, [5, 20, 30, 40, 90], 4),  # first model with a high-gamma oscillator
+        (2, [5, 90, 20, 120, 40], 3),  # the next model adds a second high-gamma oscillator
+        (2, [5, 90, 20, 93, 40], 2),  # which has to be more than 5 Hz away from the others
+        (3, [5, 20, 30, 40, 50], 3),  # none found: the template is added later
+    ],
+)
+def test_selection_of_the_somata_model(knee, added, selected, monkeypatch):
+    helpers = ModuleType('helper_functions')
+    helpers.get_knee = lambda ll: knee
+    for name in ('somata', 'somata.oscillator_search'):
+        monkeypatch.setitem(sys.modules, name, ModuleType(name))
+    monkeypatch.setitem(sys.modules, 'somata.oscillator_search.helper_functions', helpers)
+    models = [SimpleNamespace(freq=np.array(added[: i + 1], float)) for i in range(len(added))]
+    search = SimpleNamespace(ll=np.arange(len(added)), fitted_osc=models, get_knee_osc=lambda: models[knee])
+    index, model = nf.select_somata_model(search)
+    assert index == selected
+    assert model is models[selected]
 
 
 def test_every_channel_gets_a_high_gamma_oscillator(workspace):

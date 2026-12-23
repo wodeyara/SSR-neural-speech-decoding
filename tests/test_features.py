@@ -3,6 +3,7 @@
 import numpy as np
 import pytest
 
+import benchmark_runtime
 from ssr_decoding import extract_features as ef
 
 
@@ -55,6 +56,19 @@ def test_both_ssr_engines_give_the_same_features(eeg, oscillators):
     kalman = ef.extractSSPE(short, oscillators, engine='kalman', n_jobs=1)
     steady = ef.extractSSPE(short, oscillators, engine='steady_state', n_jobs=1)
     np.testing.assert_allclose(steady[500:], kalman[500:], atol=1e-6 * np.abs(kalman).max())
+
+
+def test_streaming_ssr_gives_the_same_features(eeg, oscillators):
+    offline = ef.extractSSPE(eeg, oscillators, engine='steady_state')
+    x = ef.ssr_preprocess(eeg)
+    ssr = benchmark_runtime.StreamingSSR(oscillators)
+    states = np.zeros((len(x), ssr.n_osc), complex)
+    for start in range(ssr.start, len(x), 97):  # blocks of new samples; the state is carried over
+        states[start : start + 97] = ssr.update(x[start : start + 97])
+    starts, stops = ef.window_bounds(len(x))
+    windows = np.flatnonzero(starts >= ssr.start)
+    streaming = np.array([ssr.features(states[starts[w] : stops[w]]) for w in windows])
+    np.testing.assert_allclose(streaming, offline[windows], atol=1e-9 * np.abs(offline).max())
 
 
 def test_pac_needs_a_high_gamma_oscillator(eeg, oscillators):

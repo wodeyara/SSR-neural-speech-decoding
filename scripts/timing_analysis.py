@@ -1,11 +1,12 @@
 """
 Timing of the feature pipelines and of the speech information in the neural signal.
 
-Three analyses (results in results/timing or --out, figure in paper/images/timing_overview.png):
+Three analyses (results in results/timing or --out, figure in paper/images/timing_overview.svg/.pdf/.png):
 
 --kernels   Temporal footprint of every high-gamma pipeline, measured with the actual feature code: a synthetic
-            signal with short (30 ms) high-gamma bursts on white noise is passed through extractHG (earlier causal
-            FIR, buffered causal, offline) and through the steady-state SSR filters of all channels of one
+            signal with short (30 ms) high-gamma bursts on white noise is passed through extractHG (buffered
+            causal, offline; the saved kernels also contain the causal FIR of an earlier version of the analysis,
+            which the figure does not show) and through the steady-state SSR filters of all channels of one
             participant. The burst-triggered average of the feature, as a function of (window centre - burst
             centre), shows when a feature responds to neural activity. Summed over the stacked context windows this
             gives the stretch of neural activity that the decoder sees for one audio frame.
@@ -43,8 +44,8 @@ from sklearn.model_selection import KFold
 from compare_filters import streaming_benchmark
 from ssr_decoding import config
 from ssr_decoding import extract_features as ef
+from ssr_decoding import figstyle as fs
 from ssr_decoding import notebookfunctions as nf
-from ssr_decoding.plotting import COLOR_BUFFERED, COLOR_DRAFT, COLOR_OFFLINE, COLOR_SSR, INK, MUTED
 
 FS = ef.sr
 DROP = 1000  # 10 s initialisation segment (frames)
@@ -61,7 +62,6 @@ BANDS = [
     ('30-70', (30, 70)),
     ('70-170', (70, 170)),
 ]
-LMP_COLOR = '#1baf7a'  # high gamma + low-passed voltage (panel D)
 
 
 # ----------------------------------------------------------------------------------------------------------------
@@ -265,34 +265,8 @@ def speed(out, pt='sub-01', frames=300):
 
 
 # ----------------------------------------------------------------------------------------------------------------
-# Figure
+# Figure (style: ssr_decoding.figstyle; analysis details are in the caption)
 # ----------------------------------------------------------------------------------------------------------------
-
-
-def _title(ax, letter, title, sub, pad=16):
-    """Panel title with an explanatory subtitle, aligned to the left edge of the figure."""
-    ax.annotate(
-        f'{letter}  {title}',
-        (0.02, 1.0),
-        xycoords=('figure fraction', 'axes fraction'),
-        xytext=(0, pad + 11),
-        textcoords='offset points',
-        ha='left',
-        va='bottom',
-        fontsize=10,
-        fontweight='bold',
-    )
-    ax.annotate(
-        sub,
-        (0.02, 1.0),
-        xycoords=('figure fraction', 'axes fraction'),
-        xytext=(0, pad),
-        textcoords='offset points',
-        ha='left',
-        va='bottom',
-        fontsize=8,
-        color=MUTED,
-    )
 
 
 def decoder_footprint(lag_ms, resp, offsets_ms, tau):
@@ -302,21 +276,9 @@ def decoder_footprint(lag_ms, resp, offsets_ms, tau):
     return k / k.max()
 
 
-def plot(out, out_png, dpi=200):
+def plot(out, figure):
     """Figure of all timing analyses from the saved results (--plot); prints the numbers quoted in the paper."""
-    plt.rcParams.update(
-        {
-            'font.size': 9,
-            'axes.spines.top': False,
-            'axes.spines.right': False,
-            'axes.edgecolor': MUTED,
-            'xtick.color': MUTED,
-            'ytick.color': MUTED,
-            'axes.labelcolor': INK,
-            'text.color': INK,
-            'font.family': 'DejaVu Sans',
-        }
-    )
+    fs.apply()
     k = np.load(out / 'kernels.npz')
     L = [np.load(f, allow_pickle=True) for f in sorted(out.glob('lag_sub-*.npz'))]
     n = len(L)
@@ -328,102 +290,73 @@ def plot(out, out_png, dpi=200):
     tau = np.arange(xlim[0], xlim[1] + 1, 2.0)
     past, sym = np.arange(-400, 1, 50), np.arange(-200, 201, 50)
     ssr_resp = np.median(k['ssr'] / k['ssr'].max(axis=0), axis=1)
+    # the feature sets and temporal contexts of the main analysis (+-200 ms context: offline pipeline only)
     rows = [
-        ('Causal FIR bandpass (199 ms\ndelay), ±200 ms context', k['causal'][:, 0], sym, COLOR_DRAFT, 225),
-        ('SSR,\n±200 ms context', ssr_resp, sym, COLOR_SSR, 225),
-        ('Causal bandpass (buffered),\npast-only context', k['buffered'][:, 0], past, COLOR_BUFFERED, 25),
-        ('SSR,\npast-only context', ssr_resp, past, COLOR_SSR, 25),
-        ('Offline bandpass,\npast-only context', k['verwoert'][:, 0], past, COLOR_OFFLINE, None),
+        ('Buffered bandpass,\npast-only context', k['buffered'][:, 0], past, fs.ORANGE, 25),
+        ('SSR,\npast-only context', ssr_resp, past, fs.BLUE, 25),
+        ('Offline bandpass,\npast-only context', k['verwoert'][:, 0], past, fs.OFFLINE, None),
+        ('Offline bandpass,\n±200 ms context', k['verwoert'][:, 0], sym, fs.OFFLINE, None),
     ]
 
-    fig = plt.figure(figsize=(8.8, 11.4))
+    fig = plt.figure(figsize=(fs.W, 12.5))
     gs = fig.add_gridspec(
         4,
         2,
-        height_ratios=[3.3, 1.0, 2.5, 1.9],
-        width_ratios=[1, 0.018],
-        hspace=0.62,
+        height_ratios=[2.85, 1.5, 2.9, 2.4],
+        width_ratios=[1, 0.022],
+        hspace=0.36,
         wspace=0.03,
-        left=0.27,
-        right=0.92,
-        top=0.95,
-        bottom=0.05,
+        left=0.25,
+        right=0.91,
+        top=0.96,
+        bottom=0.06,
     )
     axA = fig.add_subplot(gs[0, 0])
     axB = fig.add_subplot(gs[1, 0], sharex=axA)
     axC = fig.add_subplot(gs[2, 0], sharex=axA)
     cax = fig.add_subplot(gs[2, 1])
     axD = fig.add_subplot(gs[3, 0], sharex=axA)
+    rowlab = dict(ha='right', va='center', fontsize=fs.TICK, color=fs.INK)
 
-    # A: footprint of each pipeline for one audio frame
+    # A: stretch of neural activity that enters the decoder for one audio frame
     for i, (label, resp, offs, col, need) in enumerate(rows):
         y0 = len(rows) - 1 - i
         f = decoder_footprint(k['lag_ms'], resp, offs, tau)
-        axA.fill_between(tau, y0, y0 + 0.8 * f, color=col, alpha=0.85, lw=0)
-        axA.plot(xlim, [y0, y0], color=MUTED, lw=0.5)
-        axA.text(-0.02, y0 + 0.36, label, transform=axA.get_yaxis_transform(), ha='right', va='center', fontsize=8.5)
-        com = (tau * f).sum() / f.sum()
-        axA.plot([com], [y0 + 0.9], marker='v', ms=5, color=INK, clip_on=False)
+        axA.fill_between(tau, y0, y0 + 0.78 * f, color=col, lw=0)
+        axA.plot(xlim, [y0, y0], color=fs.INK2, lw=0.6)
+        axA.text(-0.02, y0 + 0.36, label, transform=axA.get_yaxis_transform(), **rowlab)
+        axA.plot([(tau * f).sum() / f.sum()], [y0 + 0.9], marker='v', ms=7, color=fs.INK, clip_on=False)
         if need is None:
-            axA.text(
-                xlim[1],
-                y0 + 0.4,
-                'needs the whole\nrecording (not real-time)',
-                ha='right',
-                va='center',
-                fontsize=7.5,
-                color=MUTED,
-            )
+            axA.text(xlim[1], y0 + 0.4, 'Whole recording', ha='right', va='center', fontsize=fs.ANNOT, color=fs.INK2)
         else:
-            axA.plot([need, need], [y0, y0 + 0.8], color=INK, lw=1.5)
-            axA.text(need + 12, y0 + 0.4, f'last sample\nneeded: +{need} ms', ha='left', va='center', fontsize=7.5)
-    axA.axvspan(-25, 25, color=INK, alpha=0.10, lw=0)
-    axA.text(0, len(rows) - 0.02, 'audio frame', ha='center', va='bottom', fontsize=8)
-    axA.set_ylim(-0.1, len(rows) + 0.05)
+            axA.plot([need, need], [y0, y0 + 0.78], color=fs.INK, lw=2)
+            axA.text(need + 14, y0 + 0.4, f'+{need} ms', ha='left', va='center', fontsize=fs.ANNOT)
+    axA.axvspan(-25, 25, color=fs.INK, alpha=0.10, lw=0)
+    axA.text(0, len(rows) + 0.06, 'Audio frame', ha='center', va='bottom', fontsize=fs.ANNOT)
+    axA.set_ylim(-0.08, len(rows) + 0.4)
     axA.set_yticks([])
     axA.spines['left'].set_visible(False)
-    _title(
-        axA,
-        'A',
-        'What the decoder sees for one audio frame',
-        'Measured footprint of the stacked high-gamma features (▼ centre of mass); black bar: last neural sample '
-        'needed before the frame can be decoded',
-        pad=14,
-    )
 
     # B: autocorrelation of the target
     al = L[0]['acorr_lags_ms']
-    axB.plot(al, acorr, color=INK, lw=2)
-    axB.axhline(0, color=MUTED, lw=0.5)
-    axB.set_ylabel('r')
+    axB.plot(al, acorr, color=fs.INK, lw=2)
+    axB.axhline(0, color=fs.GRID, lw=0.9, zorder=0)
+    zero = dict(color=fs.INK2, lw=0.9)  # time of the audio frame, in B-D
+    axB.axvline(0, zorder=0, **zero)
+    axB.set_ylabel('Correlation')
     axB.set_ylim(-0.1, 1.02)
-    for v in (-200, 200):
-        axB.plot([v], [np.interp(v, al, acorr)], 'o', ms=5, color=INK)
-    axB.annotate(
-        f'r = {np.interp(200, al, acorr):.2f} at ±200 ms',
-        (200, np.interp(200, al, acorr)),
-        xytext=(8, 6),
-        textcoords='offset points',
-        fontsize=8,
-    )
-    _title(
-        axB,
-        'B',
-        'How slowly the speech spectrogram changes',
-        f'Autocorrelation of the log-mel spectrogram (mean over Mel bins and {n} participants)',
-        pad=6,
-    )
+    axB.set_yticks([0, 0.5, 1])
 
     # C: information by frequency and lag
     order = ['70-170', '30-70', '13-30', '8-13', '4-8', '1-4', 'LMP']
     lab = {
-        'LMP': 'slow voltage < 20 Hz\n(LMP, window mean)',
-        '1-4': '1–4 Hz amplitude',
-        '4-8': '4–8 Hz amplitude',
-        '8-13': '8–13 Hz amplitude',
-        '13-30': '13–30 Hz amplitude',
-        '30-70': '30–70 Hz amplitude',
-        '70-170': '70–170 Hz amplitude\n(high gamma)',
+        'LMP': 'LMP (< 20 Hz)',
+        '1-4': '1–4 Hz',
+        '4-8': '4–8 Hz',
+        '8-13': '8–13 Hz',
+        '13-30': '13–30 Hz',
+        '30-70': '30–70 Hz',
+        '70-170': 'High gamma (70–170 Hz)',
     }
     M = np.array([single[bands.index(b)] for b in order])
     step = lags[1] - lags[0]
@@ -432,80 +365,59 @@ def plot(out, out_png, dpi=200):
         aspect='auto',
         cmap='Blues',
         vmin=0,
-        vmax=np.ceil(M.max() * 20) / 20,
+        vmax=np.ceil(M.max() * 10) / 10,
         extent=(lags[0] - step / 2, lags[-1] + step / 2, len(order) - 0.5, -0.5),
     )
-    for i in range(1, len(order)):
-        axC.axhline(i - 0.5, color='white', lw=2)
     for i, b in enumerate(order):
-        j = M[i].argmax()
-        axC.plot([lags[j]], [i], 'o', ms=5, mfc='white', mec=INK, mew=1)
-        axC.text(-0.02, i, lab[b], transform=axC.get_yaxis_transform(), ha='right', va='center', fontsize=8.5)
-        axC.text(
-            xlim[1] - 8,
-            i,
-            f'peak r = {M[i].max():.2f}',
-            ha='right',
-            va='center',
-            fontsize=7.5,
-            color=INK if M[i, -1] < 0.5 * im.get_clim()[1] else 'white',
-        )
+        if i:
+            axC.axhline(i - 0.5, color=fs.SURF, lw=2.5)
+        axC.plot([lags[M[i].argmax()]], [i], 'o', ms=8, mfc=fs.SURF, mec=fs.INK, mew=1.2)
+        axC.text(-0.02, i, lab[b], transform=axC.get_yaxis_transform(), **rowlab)
+    axC.axvline(0, **zero)
     axC.set_yticks([])
     axC.spines['left'].set_visible(False)
-    axC.axvline(0, color=INK, lw=0.6, ls=':')
     cb = fig.colorbar(im, cax=cax)
-    cb.set_label('reconstruction r', fontsize=8)
+    cb.set_label('Reconstruction correlation')
     cb.outline.set_visible(False)
-    _title(
-        axC,
-        'C',
-        'Where the information is, by frequency',
-        f'Reconstruction r from ONE 50 ms window per channel placed at each lag (delay-free offline features, '
-        f'mean of {n} participants); ○ best lag',
-        pad=6,
-    )
 
-    # D: sliding the 400 ms context
+    # D: position of the 400 ms context window (both curves: offline, delay-free features)
     sets = list(L[0]['sets'])
-    for s, col in (('HG+LMP', LMP_COLOR), ('HG', COLOR_OFFLINE)):
+    for s, col, name in (('HG+LMP', fs.INK, 'High gamma\n+ LMP'), ('HG', fs.OFFLINE, 'High gamma')):
         v = slide[:, sets.index(s)]
         m = v.mean(0)
-        w = v - v.mean(1, keepdims=True) + v.mean()
-        sem = w.std(0, ddof=1) / np.sqrt(n)
-        axD.fill_between(centres, m - sem, m + sem, color=col, alpha=0.25, lw=0)
-        axD.plot(centres, m, '-o', color=col, lw=2, ms=4, label={'HG': 'high gamma', 'HG+LMP': 'high gamma + LMP'}[s])
-        axD.text(
-            centres[-1] + 15, m[-1], {'HG': 'high gamma', 'HG+LMP': 'high gamma\n+ LMP'}[s], va='center', fontsize=8
-        )
-    for c, txt, ha in ((-200, 'past-only context\n(main analysis)', 'right'), (0, '±200 ms\ncontext', 'left')):
-        axD.axvline(c, color=INK, lw=0.8, ls=':')
+        sem = (v - v.mean(1, keepdims=True) + v.mean()).std(0, ddof=1) / np.sqrt(n)
+        axD.fill_between(centres, m - sem, m + sem, color=col, alpha=0.2, lw=0)
+        axD.plot(centres, m, '-o', color=col, lw=2, ms=6, mec=fs.SURF, mew=1)
+        axD.text(centres[-1] + 18, m[-1], name, va='center', fontsize=fs.ANNOT)
+    axD.set_ylim(0.3, 0.82)
+    for c, txt, y0, ha in ((-200, 'Past-only context', 0.0, 'right'), (0, '±200 ms context', 0.07, 'left')):
+        axD.axvline(c, zorder=0, **(zero if c == 0 else dict(zero, ls=':')))
+        axD.axvspan(c - 200, c + 200, ymin=y0, ymax=y0 + 0.045, color=fs.INK2, lw=0)
         axD.annotate(
             txt,
-            (c, 1.0),
+            (c - 200 if ha == 'right' else c + 200, y0 + 0.022),
             xycoords=('data', 'axes fraction'),
-            xytext=(-4 if ha == 'right' else 4, 2),
+            xytext=(-6 if ha == 'right' else 6, 0),
             textcoords='offset points',
-            fontsize=7.5,
-            va='bottom',
             ha=ha,
+            va='center',
+            fontsize=fs.ANNOT,
         )
-        y0 = 0.0 if c else 0.05
-        axD.axvspan(c - 200, c + 200, ymin=y0, ymax=y0 + 0.035, color=INK, alpha=0.55, lw=0)
-    axD.set_ylabel('reconstruction r')
-    axD.set_xlabel('time of neural activity relative to the audio frame (ms); negative = brain before sound')
-    _title(
-        axD,
-        'D',
-        'Sliding the whole 400 ms context window',
-        f'Reconstruction r versus the centre of the 9-window context (delay-free offline features, PLS; '
-        f'mean ± within-participant SEM, n = {n})',
-        pad=22,
-    )
+    axD.set_ylabel('Reconstruction correlation')
+    axD.set_xlabel('Time of neural activity relative to the audio frame (ms)')
     axA.set_xlim(xlim)
     for ax in (axB, axC):
         plt.setp(ax.get_xticklabels(), visible=False)
-    fig.savefig(out_png, dpi=dpi)
-    print('wrote', out_png)
+    for ax, letter, title in (
+        (axA, 'A', 'Neural activity that enters the decoder for one audio frame'),
+        (axB, 'B', 'Autocorrelation of the speech spectrogram'),
+        (axC, 'C', 'Decoding from a single window, by frequency and lag'),
+        (axD, 'D', 'Position of the 400 ms context window'),
+    ):
+        fs.panel(ax, letter, title, x_fig=0.03, dy=10)
+    fs.save(fig, figure)
+    plt.close(fig)
+    print('wrote', figure)
     # numbers
     print(
         'autocorr at 0, +-100, +-200, +-400 ms:', [round(float(np.interp(v, al, acorr)), 3) for v in (0, 100, 200, 400)]
@@ -532,9 +444,13 @@ def main():
     parser.add_argument(
         '--out', type=Path, default=config.PROJECT_ROOT / 'results/timing', help='folder of the results'
     )
-    parser.add_argument('--figure', type=Path, default=config.PROJECT_ROOT / 'paper/images/timing_overview.png')
+    parser.add_argument(
+        '--figure',
+        type=Path,
+        default=config.PROJECT_ROOT / 'paper/images/timing_overview',
+        help='output file without extension; .svg, .pdf and .png are written',
+    )
     args = parser.parse_args()
-    plt.switch_backend('Agg')
     args.out.mkdir(parents=True, exist_ok=True)
     if args.kernels:
         kernels(args.out, n_jobs=args.n_jobs)

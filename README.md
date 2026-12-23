@@ -11,7 +11,7 @@ oscillators whose frequencies are found per participant with [SOMATA](https://gi
 amplitude and phase causally, sample by sample, with a Kalman filter. In the code, SSR is also called state-space phase
 estimation (SSPE).
 
-![Main results](paper/images/main_results.png)
+![Decoding pipeline and feature extractors](paper/images/pipeline_schematic.png)
 
 **Main result.** With causal features and past-only context, SSR reconstructs speech as accurately as causal bandpass
 features (mean correlation over ten participants; no difference is significant):
@@ -22,6 +22,11 @@ features (mean correlation over ten participants; no difference is significant):
 | Amplitude (all bands) | 0.725 | 0.729 | 0.729 |
 | + low-frequency phase | 0.755 | 0.753 | 0.753 |
 | + phase-amplitude coupling | 0.755 | 0.756 | 0.756 |
+
+![Main results](paper/images/main_results.png)
+
+The complete streaming SSR front end needs about 1 ms per 10 ms frame for a full montage on one core; the buffered
+bandpass features need about 6 ms.
 
 All configurations are in [`paper/tables/main_results.tex`](paper/tables/main_results.tex), the statistics in
 [`paper/tables/main_contrasts.tex`](paper/tables/main_contrasts.tex), and the text in [`paper/main.pdf`](paper/main.pdf).
@@ -57,7 +62,7 @@ so no code has to be edited:
 
 ## Usage
 
-**Without the dataset**, the tables and the main figure can be reproduced from the committed results in a few seconds:
+**Without the dataset**, the tables and most figures can be reproduced from the committed results, for example:
 
 ```bash
 python scripts/stats_contrasts.py --results results/all --preset main --latex paper/tables/main_contrasts.tex
@@ -110,7 +115,7 @@ tests/               tests on synthetic recordings and on the committed results
 | `reconstruction_minimal` | PLS decoder with 10-fold cross-validation, chance level, audio synthesis |
 | `experiments` | definitions of all feature sets and the plan of the main analysis |
 | `MelFilterBank`, `reconstructWave` | mel filter bank and Griffin-Lim synthesis |
-| `plotting` | colours and axis style shared by the figures |
+| `figstyle` | style shared by all figures: font sizes, palette, panel letters, saving as svg, pdf and png |
 
 | Script | Purpose |
 |---|---|
@@ -120,8 +125,10 @@ tests/               tests on synthetic recordings and on the committed results
 | `stats_contrasts.py` | planned contrasts: Fisher z, paired t-tests, FDR within families, confidence intervals |
 | `summarize_main.py`, `plot_main.py` | results table and main figure |
 | `compare_filters.py` | SSR oscillators as filters: passbands, delays, relation to the bandpass envelope |
+| `benchmark_runtime.py` | computing time per frame of the streaming SSR and bandpass pipelines |
 | `lf_phase_analysis.py` | content and accuracy of the low-frequency phase features |
-| `timing_analysis.py` | where each pipeline looks in time, where the speech information is, computing time |
+| `timing_analysis.py` | where each pipeline looks in time and where the speech information is |
+| `plot_pipeline_schematic.py`, `plot_somata_example.py` | schematic of the pipeline; SOMATA search of one example channel |
 | `figure_inputs.py`, `paper_figures.py` | remaining figures of the paper |
 | `load_data.m` | example of loading a recording in MATLAB |
 

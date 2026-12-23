@@ -7,7 +7,7 @@ notebooks/report_figures.ipynb, which used the earlier FIR / un-notched version 
     python scripts/paper_figures.py --figs ncomp stability bp_corr templates     # without the dataset
 
 Figures (--figs): model_fits, amp_example, bp_corr, feat_audio, pls_weights, templates, ncomp, stability,
-spectrograms (zoomed sub-01 excerpt + one full-length figure per participant, and the error-track correlations).
+spectrograms (one full-length figure per participant, and the error-track correlations).
 Numbers quoted in the paper are printed and written to figure_numbers.txt next to the output folder; the lines of
 figures that are not redrawn are kept.
 Inputs: results/all and results/sub-XX (main analysis), results/filters (compare_filters.py), somata_results,
@@ -27,11 +27,12 @@ from sklearn.neighbors import KernelDensity
 
 from ssr_decoding import config
 from ssr_decoding import extract_features as ef
+from ssr_decoding import figstyle as fs
 from ssr_decoding import notebookfunctions as nf
 from ssr_decoding.experiments import feature_path, load_group_result, result_prefix
-from ssr_decoding.plotting import COLOR_BUFFERED, COLOR_SSR, INK, MUTED, PARTICIPANT_GREY, SSR_LIGHT, style_axes
 
 PTS = config.PARTICIPANTS
+C_SSR, C_BUF, C_OFF = fs.BLUE, fs.ORANGE, fs.OFFLINE  # colour follows the framework
 RESULTS = config.PROJECT_ROOT / 'results'
 DROP, HALF, FS_FRAME = 1000, 20, 100  # 10 s initialisation (frames), stacking trim, frames per second
 NUMBERS = []
@@ -43,17 +44,46 @@ def note(s):
     NUMBERS.append(s)
 
 
-def grid_fig(sharey=True, figsize=(16, 6.4)):
-    """One panel per participant."""
-    fig, axes = plt.subplots(2, 5, figsize=figsize, sharex=True, sharey=sharey)
+def style(ax, grid='y'):
+    """Recessive grid lines ('x' or 'y') behind the data."""
+    getattr(ax, f'{grid}axis').grid(True, color=fs.GRID, lw=0.8)
+    ax.set_axisbelow(True)
+
+
+def grid_fig(xlabel, ylabel, sharey=True, height=5.6):
+    """2 x 5 grid, one panel per participant, on the standard canvas; shared axis labels."""
+    fig, axes = plt.subplots(
+        2,
+        5,
+        figsize=(fs.W, height),
+        sharex=True,
+        sharey=sharey,
+        gridspec_kw=dict(left=0.075, right=0.985, top=0.93, bottom=0.12, hspace=0.32, wspace=0.12 if sharey else 0.3),
+    )
+    for ax, pt in zip(axes.ravel(), PTS):
+        ax.set_title(pt, fontsize=fs.TICK + 1)
+    fig.supxlabel(xlabel, fontsize=fs.LABEL, y=0.0)
+    fig.supylabel(ylabel, fontsize=fs.LABEL, x=0.0)
     return fig, axes.ravel()
 
 
-def save(fig, out, name, dpi=200):
-    """Save and close a figure."""
-    fig.savefig(out / name, dpi=dpi, bbox_inches='tight')
+def save(fig, out, name, vector=True, dpi=300):
+    """Save (name without extension) and close: svg + pdf + png, or png only for large rasters (vector=False)."""
+    if vector:
+        fs.save(fig, out / name, dpi=dpi)
+    else:
+        fig.savefig(out / f'{name}.png', dpi=dpi, bbox_inches='tight')
     plt.close(fig)
     print(f'wrote {name}')
+
+
+def edge_ticks(ax, ticks):
+    """x ticks whose first and last labels are aligned inwards, so that neighbouring panels do not collide."""
+    ax.set_xticks(ticks)
+    labels = ax.get_xticklabels()
+    if len(labels) >= 2:  # empty for the upper row of a grid with shared x axes
+        labels[0].set_ha('left')
+        labels[-1].set_ha('right')
 
 
 def osc_freqs(pt):
@@ -93,8 +123,10 @@ def aligned_spec_and_feat(pt, feat, lead_frames=0):
 # ------------------------------------------------------------------------------------------------------------------
 def fig_model_fits(out):
     """Power spectrum of every participant with the distribution of the oscillator frequencies."""
-    fig, axes = grid_fig(sharey=False, figsize=(17, 6.8))
+    fig, axes = grid_fig('Frequency (Hz)', 'Power spectral density (log)', sharey=False, height=5.8)
+    fig.subplots_adjust(right=0.94, wspace=0.14)
     bins = np.arange(0, 201, 5)
+    counts = []
     for ax, pt in zip(axes, PTS):
         raw = ef.load_participant(pt)[0].astype(float)
         raw = ef.notch_line_noise(scipy.signal.detrend(raw, axis=0), ef.SOMATA_LINE_NOISE_HZ)
@@ -102,38 +134,39 @@ def fig_model_fits(out):
         del raw
         m = f <= 200
         mean, sem = P[m].mean(1), P[m].std(1) / np.sqrt(P.shape[1])
-        ax.semilogy(f[m], mean, color=INK, lw=1.4)
-        ax.fill_between(f[m], mean - sem, mean + sem, color=INK, alpha=0.15, lw=0)
+        ax.semilogy(f[m], mean, color=fs.INK, lw=1.6, label='Power spectrum')
+        ax.fill_between(f[m], mean - sem, mean + sem, color=fs.INK, alpha=0.15, lw=0)
         ax.set_xlim(0, 200)
-        ax.set_title(pt, fontsize=11, color=INK)
-        style_axes(ax, grid=None)
+        edge_ticks(ax, [0, 100, 200])
+        ax.tick_params(axis='y', which='both', left=False, labelleft=False)  # arbitrary units; shape only
         ax2 = ax.twinx()
         fr, tm = osc_freqs(pt), template_mask(pt)
-        ax2.hist(
+        n, _, _ = ax2.hist(
             [fr[~tm], fr[tm]],
             bins=bins,
             stacked=True,
-            color=[COLOR_SSR, SSR_LIGHT],
-            label=['SOMATA', 'HG template'],
+            color=[C_SSR, fs.LBLUE],
+            label=['SOMATA oscillators', 'Template oscillators'],
             rwidth=0.9,
         )
-        ax2.spines['top'].set_visible(False)
-        ax2.tick_params(labelsize=9, colors=MUTED, labelcolor=INK)
+        counts.append((ax2, np.max(n)))
+        ax2.spines['right'].set_visible(True)
         ax.set_zorder(ax2.get_zorder() + 1)
         ax.patch.set_visible(False)
-    axes[0].figure.text(0.5, 0.01, 'Frequency (Hz)', ha='center', fontsize=12)
-    axes[0].figure.text(0.005, 0.5, 'Power spectral density (log)', va='center', rotation='vertical', fontsize=12)
-    axes[0].figure.text(0.995, 0.5, 'Number of oscillators', va='center', rotation='vertical', fontsize=12)
+    top = max(c for _, c in counts) * 1.05
+    for i, (ax2, _) in enumerate(counts):  # one count scale for all panels, labelled on the right column
+        ax2.set_ylim(0, top)
+        ax2.tick_params(axis='y', labelright=(i % 5 == 4))
+    fig.text(1.035, 0.5, 'Number of oscillators', va='center', ha='left', rotation='vertical', fontsize=fs.LABEL)
+    spectrum, histogram = axes[0].get_legend_handles_labels(), counts[0][0].get_legend_handles_labels()
     fig.legend(
-        *ax2.get_legend_handles_labels(),
-        loc='upper center',
-        ncol=2,
-        frameon=False,
-        fontsize=10,
-        bbox_to_anchor=(0.5, 1.02),
+        spectrum[0] + histogram[0],
+        spectrum[1] + histogram[1],
+        loc='lower center',
+        ncol=3,
+        bbox_to_anchor=(0.5, 0.99),
     )
-    fig.tight_layout(rect=[0.015, 0.03, 0.985, 0.97])
-    save(fig, out, 'ssr_model_fits.png')
+    save(fig, out, 'ssr_model_fits')
 
 
 def zscore(x):
@@ -162,41 +195,55 @@ def fig_amp_example(out, pt='sub-01', ch=None, seconds=5):
     a = np.abs(scipy.signal.hilbert(scipy.signal.detrend(raw)))
     rawenv = ef.window_mean(a, *ef.window_bounds(len(raw)))
     order = np.argsort(fr)
-    fig, axes = plt.subplots(2 + len(fr), 1, figsize=(10, 1.45 * (2 + len(fr))), sharex=True)
-    axes[0].plot(t, zscore(env[s0 - HALF : s0 - HALF + w]), color=INK, lw=1)
-    axes[0].set_title('Speech (mean log-mel energy)', loc='left', fontsize=10)
-    axes[1].plot(t, zscore(rawenv[sl]), color=INK, lw=1)
-    axes[1].set_title(f'Broadband iEEG envelope, {pt} channel {ch}', loc='left', fontsize=10)
+    fig, axes = plt.subplots(
+        2 + len(fr),
+        1,
+        figsize=(fs.W, 1.05 * (2 + len(fr)) + 1.0),
+        sharex=True,
+        gridspec_kw=dict(left=0.17, right=0.9, top=0.93, bottom=0.1, hspace=0.25),
+    )
+
+    def label_row(ax, text):
+        ax.text(-0.015, 0.5, text, transform=ax.transAxes, ha='right', va='center', fontsize=fs.TICK, color=fs.INK)
+
+    axes[0].plot(t, zscore(env[s0 - HALF : s0 - HALF + w]), color=fs.INK, lw=1.3)
+    label_row(axes[0], 'Speech energy')
+    axes[1].plot(t, zscore(rawenv[sl]), color=fs.INK, lw=1.3)
+    label_row(axes[1], 'Broadband envelope')
     hgz = zscore(hg[sl, ch])
     for ax, j in zip(axes[2:], order):
-        y = zscore(amp[sl, col + j])
         r = np.corrcoef(amp[DROP:, col + j], hg[DROP:, ch])[0, 1]
-        ax.plot(t, hgz, color=PARTICIPANT_GREY, lw=1, label='HG bandpass envelope (offline)')
-        ax.plot(t, y, color=COLOR_SSR, lw=1.2, label='SSR amplitude')
-        ax.set_title(
-            f'SSR oscillator {fr[j]:.1f} Hz  (r with HG envelope over the recording = {r:.2f})', loc='left', fontsize=10
-        )
+        ax.plot(t, hgz, color=C_OFF, lw=1.3, label='Offline high-gamma envelope')
+        ax.plot(t, zscore(amp[sl, col + j]), color=C_SSR, lw=1.6, label='SSR amplitude')
+        label_row(ax, f'SSR {fr[j]:.1f} Hz')
+        ax.text(1.015, 0.5, f'$r$ = {r:.2f}', transform=ax.transAxes, ha='left', va='center', fontsize=fs.TICK)
+        note(f'amp_example {pt} ch {ch}: oscillator {fr[j]:.1f} Hz, r with offline HG envelope = {r:.3f}')
     for ax in axes:
-        style_axes(ax)
         ax.set_yticks([])
-    axes[2].legend(fontsize=8, frameon=False, loc='upper right', ncol=2)
+        ax.spines['left'].set_visible(False)
+    for ax in axes[:-1]:
+        ax.spines['bottom'].set_visible(False)
+        ax.tick_params(axis='x', bottom=False)
+    axes[0].legend(
+        *axes[2].get_legend_handles_labels(), loc='lower left', bbox_to_anchor=(0.0, 1.08), ncol=2, borderaxespad=0
+    )
     axes[-1].set_xlabel('Time (s)')
-    fig.tight_layout()
-    save(fig, out, 'amplitude_feature_example.png')
+    note(f'amp_example: {pt} channel {ch}')
+    save(fig, out, 'amplitude_feature_example')
 
 
 def fig_bp_corr(out):
     """Zero-lag correlation between SSR high-gamma amplitudes and the offline bandpass envelope."""
-    fig, axes = grid_fig()
+    fig, axes = grid_fig('Correlation with the offline high-gamma envelope', 'Number of oscillators')
     allr = []
     for ax, pt in zip(axes, PTS):
         zf = np.load(RESULTS / 'filters' / f'lag_xcorr_{pt}.npz')
         r = zf['verwoert'][:, zf['verwoert'].shape[1] // 2]
         allr.append(r)
-        ax.hist(r, bins=np.arange(-0.2, 1.0001, 0.05), color=COLOR_SSR, rwidth=0.9)
-        ax.axvline(np.median(r), color=INK, lw=1, ls='--')
-        ax.set_title(f'{pt} (median {np.median(r):.2f})', fontsize=11)
-        style_axes(ax)
+        ax.hist(r, bins=np.arange(-0.2, 1.0001, 0.05), color=C_SSR, rwidth=0.9)
+        ax.axvline(np.median(r), color=fs.INK, lw=1.6, ls='--')
+        ax.set_xticks([0, 0.5, 1])
+        style(ax)
         note(
             f'bp_corr {pt}: n={len(r)} mean={r.mean():.3f} median={np.median(r):.3f} '
             f'>0.7: {100 * np.mean(r > 0.7):.1f}%'
@@ -206,16 +253,7 @@ def fig_bp_corr(out):
         f'bp_corr all: n={len(a)} mean={a.mean():.3f} median={np.median(a):.3f} >0.7: {100 * np.mean(a > 0.7):.1f}%; '
         f'participant medians {min(map(np.median, allr)):.3f}-{max(map(np.median, allr)):.3f}'
     )
-    fig.text(
-        0.5,
-        0.01,
-        'Correlation of SSR high-gamma amplitude with the offline bandpass HG envelope (zero lag)',
-        ha='center',
-        fontsize=12,
-    )
-    fig.text(0.005, 0.5, 'Number of HG oscillators', va='center', rotation='vertical', fontsize=12)
-    fig.tight_layout(rect=[0.015, 0.03, 1, 1])
-    save(fig, out, 'ssr_bandpass_correlations.png')
+    save(fig, out, 'ssr_bandpass_correlations')
 
 
 def cohen_d(x, y):
@@ -226,7 +264,7 @@ def cohen_d(x, y):
 
 def fig_feat_audio(out):
     """Correlation of every SSR amplitude feature with the speech energy, versus oscillator frequency."""
-    fig, axes = grid_fig()
+    fig, axes = grid_fig('SSR oscillator frequency (Hz)', '|$r$| with speech energy')
     for ax, pt in zip(axes, PTS):
         # neural window 200 ms before the audio window = centre of the decoder's past-only context (-400..0 ms)
         spec, f = aligned_spec_and_feat(pt, load_feat(pt, 'SSR_amp'), lead_frames=20)
@@ -237,32 +275,20 @@ def fig_feat_audio(out):
         hgm = ef.is_high_gamma(fr)
         p = stats.mannwhitneyu(r[hgm], r[~hgm], alternative='greater').pvalue
         d = cohen_d(r[hgm], r[~hgm])
-        ax.axvspan(70, 170, color=COLOR_SSR, alpha=0.06, lw=0)
-        ax.scatter(fr, r, s=6, color=COLOR_SSR, alpha=0.5, lw=0)
-        ax.hlines(r[hgm].mean(), 70, 170, color=INK, ls='--', lw=1.5)
-        ax.hlines(r[~hgm].mean(), 0, 200, color=MUTED, ls=':', lw=1.5)
+        ax.axvspan(70, 170, color=C_SSR, alpha=0.06, lw=0)
+        ax.scatter(fr, r, s=9, color=C_SSR, alpha=0.5, lw=0)
+        ax.hlines(r[hgm].mean(), 70, 170, color=fs.INK, ls='--', lw=1.8)
+        ax.hlines(r[~hgm].mean(), 0, 200, color=fs.INK2, ls=':', lw=2.0)
         ax.set_xlim(0, 200)
-        ax.set_title(pt, fontsize=11)
-        ax.text(
-            0.03,
-            0.97,
-            f'HG {r[hgm].mean():.2f}, other {r[~hgm].mean():.2f}\nd = {d:.2f}, p = {p:.1e}',
-            transform=ax.transAxes,
-            va='top',
-            fontsize=8.5,
-            color=INK,
-        )
-        style_axes(ax)
+        edge_ticks(ax, [0, 100, 200])
+        style(ax)
         note(f'feat_audio {pt}: HG mean |r|={r[hgm].mean():.3f} non-HG={r[~hgm].mean():.3f} d={d:.2f} p={p:.2e}')
-    fig.text(0.5, 0.01, 'SSR oscillator frequency (Hz)', ha='center', fontsize=12)
-    fig.text(0.005, 0.5, '|r| with speech energy 200 ms later', va='center', rotation='vertical', fontsize=12)
-    fig.tight_layout(rect=[0.015, 0.03, 1, 1])
-    save(fig, out, 'feature_audio_correlations.png')
+    save(fig, out, 'feature_audio_correlations')
 
 
 def fig_pls_weights(out):
     """Mean absolute PLS coefficient of every SSR amplitude feature, versus oscillator frequency."""
-    fig, axes = grid_fig(sharey=False)
+    fig, axes = grid_fig('SSR oscillator frequency (Hz)', 'Normalized |PLS coefficient|')
     for ax, pt in zip(axes, PTS):
         feat = load_feat(pt, 'SSR_amp')[DROP:]
         X = ef.stackFeatures(feat, causal=True)
@@ -276,21 +302,19 @@ def fig_pls_weights(out):
         imp = coef.reshape(spec.shape[1], 9, feat.shape[1]).mean(axis=(0, 1))
         fr = osc_freqs(pt)
         hgm = ef.is_high_gamma(fr)
-        ax.axvspan(70, 170, color=COLOR_SSR, alpha=0.06, lw=0)
-        ax.scatter(fr, imp / imp.max(), s=6, color=COLOR_SSR, alpha=0.5, lw=0)
+        ax.axvspan(70, 170, color=C_SSR, alpha=0.06, lw=0)
+        ax.scatter(fr, imp / imp.max(), s=9, color=C_SSR, alpha=0.5, lw=0)
         ax.set_xlim(0, 200)
-        ax.set_title(f'{pt} ({k} comp.)', fontsize=11)
-        style_axes(ax)
+        edge_ticks(ax, [0, 100, 200])
+        ax.set_ylim(0, 1.03)
+        style(ax)
         note(f'pls_weights {pt}: n_comp={k} mean weight HG/other = {imp[hgm].mean() / imp[~hgm].mean():.2f}')
-    fig.text(0.5, 0.01, 'SSR oscillator frequency (Hz)', ha='center', fontsize=12)
-    fig.text(0.005, 0.5, 'Mean |PLS coefficient| (normalized)', va='center', rotation='vertical', fontsize=12)
-    fig.tight_layout(rect=[0.015, 0.03, 1, 1])
-    save(fig, out, 'pls_weights.png')
+    save(fig, out, 'pls_weights')
 
 
 def fig_templates(out):
     """Kernel density of the high-gamma frequencies and the selected template of every participant."""
-    fig, axes = grid_fig(sharey=False)
+    fig, axes = grid_fig('Frequency (Hz)', 'Density of high-gamma oscillators', sharey=False)
     s = np.linspace(70, 170, 1000)
     for ax, pt in zip(axes, PTS):
         som, _ = nf.drop_line_noise_oscillators(nf.load_somata_results(pt))
@@ -298,34 +322,34 @@ def fig_templates(out):
         dens = np.exp(KernelDensity(kernel='gaussian', bandwidth=2).fit(hgf[:, None]).score_samples(s[:, None]))
         tmpl = nf.build_density_template(som)
         n_tmpl = sum(not np.any(ef.is_high_gamma(r['freqs'])) for r in som.values())
-        ax.vlines(hgf, 0, dens.max() * 0.08, color=COLOR_SSR, alpha=0.5, lw=0.8)
-        ax.plot(s, dens, color=INK, lw=1.3)
+        ax.vlines(hgf, 0, dens.max() * 0.08, color=C_SSR, alpha=0.5, lw=0.9)
+        ax.plot(s, dens, color=fs.INK, lw=1.6)
         for f in tmpl:
-            ax.axvline(f, color=COLOR_BUFFERED, lw=1.2, ls='--')
-            ax.text(f, dens.max() * 1.02, f'{f:.0f}', ha='center', fontsize=8, color=COLOR_BUFFERED)
-        ax.set_title(f'{pt} (template: {n_tmpl}/{len(som)} ch.)', fontsize=11)
-        ax.set_ylim(0, dens.max() * 1.15)
-        style_axes(ax)
-    fig.text(0.5, 0.01, 'Frequency (Hz)', ha='center', fontsize=12)
-    fig.text(0.005, 0.5, 'Kernel density of SOMATA HG frequencies', va='center', rotation='vertical', fontsize=12)
-    fig.tight_layout(rect=[0.015, 0.03, 1, 1])
-    save(fig, out, 'somata_templates.png')
+            ax.axvline(f, color=fs.LBLUE, lw=2.0, ls='--', zorder=0)
+        note(
+            f'templates {pt}: template frequencies {", ".join(f"{f:.0f}" for f in tmpl)} Hz; '
+            f'channels using the template {n_tmpl}/{len(som)}'
+        )
+        ax.set_ylim(0, dens.max() * 1.08)
+        ax.set_yticks([])
+        ax.set_xticks([70, 120, 170])
+    save(fig, out, 'somata_templates')
 
 
 NCOMP_SETS = [
-    ('HG_buf', 'BP: HG'),
-    ('HG_LPamp_buf', 'BP: HG + LP amp.'),
-    ('HG_LP_buf', 'BP: HG + LP'),
-    ('HG_LP_PAC_buf', 'BP: HG + LP + PAC'),
-    ('BPm_amp_buf', 'matched BP: amp.'),
-    ('BPm_phase_buf', 'matched BP: amp. + phase'),
-    ('BPm_pac_buf', 'matched BP: + PAC'),
-    ('SSR_amp', 'SSR: amp.'),
-    ('SSR_phase', 'SSR: amp. + phase'),
+    ('HG_buf', 'Buffered: HG'),
+    ('HG_LPamp_buf', 'Buffered: HG + LP amplitude'),
+    ('HG_LP_buf', 'Buffered: HG + LP'),
+    ('HG_LP_PAC_buf', 'Buffered: HG + LP + PAC'),
+    ('BPm_amp_buf', 'Matched: amplitude'),
+    ('BPm_phase_buf', 'Matched: amplitude + phase'),
+    ('BPm_pac_buf', 'Matched: + PAC'),
+    ('SSR_amp', 'SSR: amplitude'),
+    ('SSR_phase', 'SSR: amplitude + phase'),
     ('SSR_pac', 'SSR: + PAC'),
-    ('HG_vw', 'offline BP: HG'),
-    ('HG_LP_vw', 'offline BP: HG + LP'),
-    ('HG_LP_PAC_vw', 'offline BP: + PAC'),
+    ('HG_vw', 'Offline: HG'),
+    ('HG_LP_vw', 'Offline: HG + LP'),
+    ('HG_LP_PAC_vw', 'Offline: + PAC'),
 ]
 
 
@@ -338,7 +362,7 @@ def fig_ncomp(out):
             for s, _ in NCOMP_SETS
         ]
     )
-    fig, ax = plt.subplots(figsize=(6.5, 5.2))
+    fig, ax = plt.subplots(figsize=(0.75 * fs.W, 6.6))
     im = ax.imshow(M * 100, cmap='Blues', vmin=0, vmax=100, aspect='auto')
     for i in range(M.shape[0]):
         for j in range(M.shape[1]):
@@ -348,28 +372,32 @@ def fig_ncomp(out):
                 f'{100 * M[i, j]:.0f}',
                 ha='center',
                 va='center',
-                fontsize=8,
-                color='white' if M[i, j] > 0.55 else INK,
+                fontsize=fs.TICK,
+                color=fs.SURF if M[i, j] > 0.55 else fs.INK,
             )
     ax.set_xticks(range(len(grid)), grid)
-    ax.set_yticks(range(len(NCOMP_SETS)), [label for _, label in NCOMP_SETS], fontsize=9)
-    ax.set_xlabel('PLS components chosen by the inner cross-validation')
-    fig.colorbar(im, ax=ax, label='% of outer folds (10 participants x 10 folds)')
-    fig.tight_layout()
-    save(fig, out, 'pls_component_selection.png')
+    ax.set_yticks(range(len(NCOMP_SETS)), [label for _, label in NCOMP_SETS], color=fs.INK)
+    ax.tick_params(length=0)
+    for spine in ax.spines.values():
+        spine.set_visible(False)
+    ax.set_xlabel('Number of PLS components')
+    bar = fig.colorbar(im, ax=ax, pad=0.03)
+    bar.set_label('Outer folds (%)')
+    bar.outline.set_visible(False)
+    save(fig, out, 'pls_component_selection')
 
 
 STAB_SETS = [
-    ('HG_buf', 'Bandpass (buffered): HG', COLOR_BUFFERED, '--'),
-    ('HG_LP_PAC_buf', 'Bandpass (buffered): HG + LP + PAC', COLOR_BUFFERED, '-'),
-    ('SSR_amp', 'SSR: amplitude', COLOR_SSR, '--'),
-    ('SSR_pac', 'SSR: amplitude + phase + PAC', COLOR_SSR, '-'),
+    ('HG_buf', 'Buffered bandpass: HG', C_BUF, '--'),
+    ('HG_LP_PAC_buf', 'Buffered bandpass: HG + LP + PAC', C_BUF, '-'),
+    ('SSR_amp', 'SSR: amplitude', C_SSR, '--'),
+    ('SSR_pac', 'SSR: amplitude + phase + PAC', C_SSR, '-'),
 ]
 
 
 def fig_stability(out):
     """Reconstruction correlation over the ten consecutive folds."""
-    fig, ax = plt.subplots(figsize=(9, 4.2))
+    fig, ax = plt.subplots(figsize=(0.8 * fs.W, 4.6))
     folds = np.arange(1, 11)
     for s, lab, c, ls in STAB_SETS:
         a = load_group_result(RESULTS / 'all', s, causal_stack=True).mean(2)  # participants x folds
@@ -377,18 +405,17 @@ def fig_stability(out):
         slope = np.polyfit(folds, m, 1)[0]
         ps = [np.polyfit(folds, a[i], 1)[0] for i in range(len(a))]
         t, p = stats.ttest_1samp(ps, 0)
-        ax.plot(folds, m, ls, marker='o', ms=4, color=c, lw=1.6, label=f'{lab} (slope {slope:+.4f}/fold)')
+        ax.plot(folds, m, ls, marker='o', ms=6, color=c, lw=1.8, mec=fs.SURF, mew=1, label=lab)
         note(
             f'stability {s}: group slope {slope:+.5f} per fold; participant slopes mean {np.mean(ps):+.5f}, '
             f't(9)={t:.2f}, p={p:.3f}; fold means {m.min():.3f}-{m.max():.3f}'
         )
     ax.set_xticks(folds)
-    ax.set_xlabel('Fold (consecutive ~29 s segments)')
-    ax.set_ylabel('Mean reconstruction r (past-only context)')
-    style_axes(ax)
-    ax.legend(fontsize=8, frameon=False, loc='upper center', bbox_to_anchor=(0.5, -0.18), ncol=2)
-    fig.tight_layout()
-    save(fig, out, 'fold_stability.png')
+    ax.set_xlabel('Fold')
+    ax.set_ylabel('Reconstruction correlation')
+    style(ax)
+    ax.legend(loc='upper center', bbox_to_anchor=(0.5, -0.2), ncol=2, columnspacing=1.5, handlelength=3.2)
+    save(fig, out, 'fold_stability')
 
 
 def spec_panel(pt, preds, bp='HG_LP_PAC_buf', ssr='SSR_pac'):
@@ -400,18 +427,21 @@ def spec_panel(pt, preds, bp='HG_LP_PAC_buf', ssr='SSR_pac'):
     return spec[:n], pb[:n], ps[:n]
 
 
-def plot_specs(spec, pb, ps, t0, title, path, dpi):
+def plot_specs(spec, pb, ps, t0, out, name):
     """Recorded and reconstructed spectrograms with the absolute error over time."""
     eb, es = np.abs(spec - pb).mean(1), np.abs(spec - ps).mean(1)
     t = t0 + np.arange(len(spec)) * ef.frameshift
-    ext = [t[0], t[-1], 0, spec.shape[1]]
-    fig, axes = plt.subplots(5, 1, figsize=(12, 8.5), sharex=True, gridspec_kw={'height_ratios': [3, 3, 1, 3, 1]})
+    extent = [t[0], t[-1], 0, spec.shape[1]]
+    width = 0.5 * fs.W  # the appendix panels are printed at half the text width
+    fig, axes = plt.subplots(
+        5,
+        1,
+        figsize=(width, 1.2 * width),
+        sharex=True,
+        gridspec_kw={'height_ratios': [3, 3, 1.3, 3, 1.3], 'hspace': 0.6},
+    )
     vmin, vmax = np.percentile(spec, 5), np.percentile(spec, 99)
-    for ax, x, lab in (
-        (axes[0], spec, 'Recorded speech'),
-        (axes[1], pb, 'Causal bandpass (HG + LP + PAC)'),
-        (axes[3], ps, 'Causal SSR (amplitude + phase + PAC)'),
-    ):
+    for ax, x, label in ((axes[0], spec, 'Recorded speech'), (axes[1], pb, 'Buffered bandpass'), (axes[3], ps, 'SSR')):
         im = ax.imshow(
             x.T,
             aspect='auto',
@@ -419,26 +449,27 @@ def plot_specs(spec, pb, ps, t0, title, path, dpi):
             cmap='inferno',
             vmin=vmin,
             vmax=vmax,
-            extent=ext,
+            extent=extent,
             interpolation='nearest',
         )
-        ax.set_title(lab, loc='left', fontsize=10)
+        ax.set_title(label, loc='left', fontsize=fs.TITLE, pad=5)
         ax.set_ylabel('Mel bin')
-    for ax, e, c in ((axes[2], eb, COLOR_BUFFERED), (axes[4], es, COLOR_SSR)):
-        ax.plot(t, e, color=c, lw=0.8)
-        ax.set_ylabel('|error|')
+        ax.set_yticks([0, 10, 20])
+    for ax, error, color in ((axes[2], eb, C_BUF), (axes[4], es, C_SSR)):
+        ax.plot(t, error, color=color, lw=0.6)
+        ax.set_ylabel('Error')
         ax.set_ylim(0, np.percentile(np.r_[eb, es], 99.5))
-        style_axes(ax)
-    axes[-1].set_xlabel('Time in recording (s)')
-    fig.suptitle(title, x=0.01, ha='left', fontsize=11)
-    fig.colorbar(im, ax=axes.tolist(), shrink=0.5, pad=0.01, label='log-mel energy')
-    fig.savefig(path, dpi=dpi, bbox_inches='tight')
-    plt.close(fig)
-    print(f'wrote {path.name}')
+        ax.yaxis.set_major_locator(plt.MaxNLocator(2, integer=True))
+    fig.align_ylabels(axes)
+    axes[-1].set_xlabel('Time (s)')
+    bar = fig.colorbar(im, ax=axes.tolist(), shrink=0.5, pad=0.015, aspect=30)
+    bar.set_label('Log-mel energy')
+    bar.outline.set_visible(False)
+    save(fig, out, name, vector=False, dpi=200)  # large rasters
 
 
 def fig_spectrograms(out, preds):
-    """Recorded and reconstructed spectrograms of every participant, with a 10 s excerpt of sub-01."""
+    """Recorded and reconstructed spectrograms of every participant."""
     rs = []
     for pt in PTS:
         spec, pb, ps = spec_panel(pt, preds)
@@ -450,26 +481,7 @@ def fig_spectrograms(out, preds):
             f'error tracks {pt}: r={r:.3f}; mean |error| bandpass {eb.mean():.3f}, SSR {es.mean():.3f}; '
             f'std ratio recon/recorded: bandpass {pb.std() / spec.std():.2f}, SSR {ps.std() / spec.std():.2f}'
         )
-        plot_specs(
-            spec,
-            pb,
-            ps,
-            t0,
-            f'{pt}: full recording after the 10 s initialization segment',
-            out / f'spectrograms_{pt}.png',
-            dpi=110,
-        )
-        if pt == 'sub-01':
-            a = min(27500, len(spec) - 1000)
-            plot_specs(
-                spec[a : a + 1000],
-                pb[a : a + 1000],
-                ps[a : a + 1000],
-                t0 + a * ef.frameshift,
-                'sub-01: 10 s excerpt',
-                out / 'spectrograms_zoom_sub-01.png',
-                dpi=200,
-            )
+        plot_specs(spec, pb, ps, t0, out, f'spectrograms_{pt}')
     note(f'error tracks: r = {min(rs):.2f}-{max(rs):.2f} (median {np.median(rs):.2f})')
 
 
@@ -477,10 +489,10 @@ FIGURES = {  # name: (function, first words of its lines in figure_numbers.txt)
     'ncomp': (fig_ncomp, None),
     'stability': (fig_stability, 'stability '),
     'bp_corr': (fig_bp_corr, 'bp_corr '),
-    'templates': (fig_templates, None),
+    'templates': (fig_templates, 'templates '),
     'feat_audio': (fig_feat_audio, 'feat_audio '),
     'pls_weights': (fig_pls_weights, 'pls_weights '),
-    'amp_example': (fig_amp_example, None),
+    'amp_example': (fig_amp_example, 'amp_example'),
     'model_fits': (fig_model_fits, None),
     'spectrograms': (fig_spectrograms, 'error tracks'),
 }
@@ -506,7 +518,7 @@ def main():
     figures = list(FIGURES) if 'all' in args.figs else args.figs
     if 'spectrograms' in figures and args.preds is None:
         parser.error('the spectrogram figures need --preds, see figure_inputs.py')
-    plt.switch_backend('Agg')
+    fs.apply()
     args.out.mkdir(parents=True, exist_ok=True)
     for name in figures:
         function = FIGURES[name][0]
