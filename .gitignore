@@ -1,37 +1,46 @@
 # Python
 __pycache__/
-*.pyc
+*.py[cod]
+*.egg-info/
+build/
+dist/
+.venv/
+venv/
+.pytest_cache/
+.ruff_cache/
 
-# Data
-features/
+# Jupyter
+.ipynb_checkpoints/
+
+# Dataset and extracted features
 SingleWordProductionDutch-iBIDS/
-results/
-*.npy
-*.mat
+features/
+predictions/
 *.wav
-*.csv
+*.mat
 
-# OS
-.DS_Store
-Thumbs.db
-.ipynb_checkpoints/
-pls_hyperparameter_results/search_checkpoint.npz
-.ipynb_checkpoints/
-*.csv
-*.json
-*.npz
-*.png
+# Oscillator fits: only the JSON summary of every participant is committed
+somata_results/*/
+somata_results/*.npy
 
-# Paper: keep figures, ignore LaTeX build products
-!paper/images/*.png
+# Results: correlations and chosen PLS components are committed; large or redundant files are not
+results/**/*est_coef.npy
+results/**/*randomResults.npy
+results/**/*_predicted_spec.npy
+results/**/*.png
+results/**/*.pdf
+results/**/*.wav
+
+# LaTeX build products
 paper/*.aux
-paper/*.log
 paper/*.bbl
 paper/*.blg
-paper/*.out
-paper/*.fls
 paper/*.fdb_latexmk
+paper/*.fls
+paper/*.log
+paper/*.out
 paper/*.synctex.gz
 
-# SOMATA results (small JSON, committed so SOMATA does not have to be rerun); per-channel checkpoints are ignored
-!somata_results/*.json
+# Operating system
+.DS_Store
+Thumbs.db

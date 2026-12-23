@@ -16,7 +16,7 @@ This module makes that equivalence explicit. It is used to
 
 * compute the effective frequency response, -3 dB bandwidth and group delay of each
   SSR oscillator, so SSR features can be compared like-for-like with bandpass
-  filters (see `compare_filters.py`);
+  filters (see `scripts/compare_filters.py`);
 * run the SSR filter orders of magnitude faster than the per-sample Python loop in
   `phaseEM.causalPhaseEM_MKmdl_noSeg` (identical output after the gain transient);
 * design bandpass comparators whose centre frequency and bandwidth are matched to
@@ -27,14 +27,14 @@ import numpy as np
 import scipy.linalg
 import scipy.signal
 
-from phaseEM import genParametersSoulatMdl_sspp
+from .phaseEM import genParametersSoulatMdl_sspp
 
 
 def ssr_matrices(freqs, damping, sigma2, Fs):
     """Return (Phi, Q, M) exactly as phaseEM builds them (M is a column vector)."""
-    Phi, Q, M = genParametersSoulatMdl_sspp(np.asarray(freqs, float), Fs,
-                                            np.asarray(damping, float),
-                                            np.asarray(sigma2, float))
+    Phi, Q, M = genParametersSoulatMdl_sspp(
+        np.asarray(freqs, float), Fs, np.asarray(damping, float), np.asarray(sigma2, float)
+    )
     return Phi, Q, M
 
 
@@ -91,11 +91,11 @@ def frequency_response(params, f_axis, R=None):
     C = np.zeros((n_osc, n), complex)
     C[np.arange(n_osc), 2 * np.arange(n_osc)] = 1.0
     C[np.arange(n_osc), 2 * np.arange(n_osc) + 1] = 1j
-    I = np.eye(n)
+    identity = np.eye(n)
     H = np.zeros((n_osc, len(f_axis)), complex)
     for k, f in enumerate(f_axis):
         zinv = np.exp(-2j * np.pi * f / Fs)
-        H[:, k] = (C @ np.linalg.solve(I - A * zinv, K)).ravel()
+        H[:, k] = (C @ np.linalg.solve(identity - A * zinv, K)).ravel()
     return H
 
 
@@ -128,10 +128,17 @@ def summarize_oscillator_filters(params, R=None, f_max=None, df=0.05):
         hi = k
         while hi < len(mag) - 1 and half[hi + 1]:
             hi += 1
-        out.append({'freq': float(f0), 'peak_freq': float(f_axis[k]), 'peak_gain': float(mag[k]),
-                    'f_lo': float(f_axis[lo]), 'f_hi': float(f_axis[hi]),
-                    'bandwidth': float(f_axis[hi] - f_axis[lo]),
-                    'group_delay_ms': float(gd[j, k])})
+        out.append(
+            {
+                'freq': float(f0),
+                'peak_freq': float(f_axis[k]),
+                'peak_gain': float(mag[k]),
+                'f_lo': float(f_axis[lo]),
+                'f_hi': float(f_axis[hi]),
+                'bandwidth': float(f_axis[hi] - f_axis[lo]),
+                'group_delay_ms': float(gd[j, k]),
+            }
+        )
     return out
 
 
