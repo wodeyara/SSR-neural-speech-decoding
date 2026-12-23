@@ -1,7 +1,9 @@
 # Review notes: code, numbers, and SSR-vs-bandpass comparability
 
 These notes accompany the revised `main.tex`. Items still open are marked **TODO** here and in red in the PDF
-(`\showtodosfalse` in `main.tex` hides the red markers).
+(`\showtodosfalse` in `main.tex` hides the red markers). Modules named here (`extract_features.py`, `phaseEM.py`, `ssr_filter.py`, …) are in
+`src/ssr_decoding/`, command-line programs in `scripts/` and notebooks in `notebooks/`; the commands that reproduce the paper are in
+[`docs/REPRODUCING.md`](../docs/REPRODUCING.md).
 
 How the checks were done: the code was read in full; the saved outputs of the notebooks (`report_figures.ipynb`, `PAC.ipynb`)
 were extracted and compared with the manuscript; the per-participant results printed during the PLS grid search
@@ -22,20 +24,21 @@ pipeline for sub-01 (SOMATA initialisation, feature extraction, decoding).
 | Limitations: PAC "improved performance in 7 of 10 participants" | ❌ | 6/10 (the 7/10 is from an older run). Fixed. |
 | Limitations: "weaker or absent SSR benefit in sub-03 and sub-06" | ❌ outdated | With the final models sub-03 (+0.037) and sub-06 (+0.010) gain. The participant who loses with every alternative feature set is **sub-09**; amplitude-only SSR loses most in sub-01, sub-02, sub-05 and sub-09. Fixed. |
 | Table 2 random control / z-scores | ✅ but mis-described | The values match cell 22. However, the "random control" correlates the ground-truth spectrogram with a circularly shifted copy **of itself** (inherited from Verwoert et al.), so it does not depend on the features. That is why it is ≈0.000 ± 0.160 for every model. The caption and Methods now say so. |
-| SSR-vs-bandpass HG correlation: mean 0.57, 30.3% > 0.70, medians up to 0.765 | ⚠️ not reproducible from repo | The saved notebook output (cell 1) gives mean **0.10**, 0.1% > 0.7, because it uses the causal FIR features, which lag by 199 ms (see §3). The paper numbers came from an earlier zero-phase run that is not in the repo. **TODO**: regenerate with `extractHG(timing='delay_compensated')`. |
-| Error-track correlations "0.54 (sub-05) to 0.76 (sub-10)" | ❌ | Notebook cell 7 gives **0.64 (sub-01) to 0.78 (sub-10)**, and it reads `{pt}_bandpass_predicted_spec.npy` / `{pt}_PAC_predicted_spec.npy`, which are not the final `res_*` models. Text updated to the notebook values. **TODO** recompute from final predictions. |
-| "Smoothing more prominent for the bandpass reconstruction" | ⚠️ unquantified | The variance figure was commented out. **TODO** quantify (std ratio) or drop. |
+| SSR-vs-bandpass HG correlation: mean 0.57, 30.3% > 0.70, medians up to 0.765 | ⚠️ not reproducible from repo | The saved notebook output (cell 1) gives mean **0.10**, 0.1% > 0.7, because it uses the causal FIR features, which lag by 199 ms (see §3). The paper numbers came from an earlier zero-phase run that is not in the repo. Regenerated with the offline envelope (§9): mean 0.61, 41% > 0.70. |
+| Error-track correlations "0.54 (sub-05) to 0.76 (sub-10)" | ❌ | Notebook cell 7 gives **0.64 (sub-01) to 0.78 (sub-10)**, and it reads `{pt}_bandpass_predicted_spec.npy` / `{pt}_PAC_predicted_spec.npy`, which are not the final `res_*` models. Recomputed from the predictions of the main analysis (§9): 0.72 (sub-08) to 0.86 (sub-04). |
+| "Smoothing more prominent for the bandpass reconstruction" | ⚠️ unquantified | The variance figure was commented out. Quantified as the ratio of standard deviations, reconstructed to recorded (`figure_numbers.txt`). |
 | HG cluster "75–90 Hz for participants 1–8" | ⚠️ | sub-05 clusters at 100–110 Hz (next to an un-notched 100 Hz line-noise peak, see §2). sub-06 / sub-09 spikes at 75/125 Hz and >130 Hz are template oscillators. Reworded. |
 | PLS components 6 / 9 / 8 | ✅ | Grid search output. Note: n_comp was chosen on the reporting folds (not nested). |
 | Runtime: "per-frame execution completes within 7 ms … substantial headroom" | ❌ | The 5.37 ms covers feature derivation only. Kalman filtering costs 1.44 ms per channel per 50 ms block, i.e. ~0.29 ms per channel per 10 ms frame. For 127 channels on 4 threads that is ~9 ms per frame, so ~14.5 ms in total, which is over the 10 ms budget in Python. The steady-state filter (§3) fixes this. Text corrected. |
 | Fold length "30-second" | minor | 290 s after dropping 10 s → ~29 s per fold. |
 | Introduction: HG "80–150 Hz" | ❌ | Methods and code use 70–170 Hz. Fixed. |
-| Zoomed spectrogram figure | ❌ | x-axis labelled 10–300 s but shows a 10 s excerpt (frames 27500–28500); titles "Ground-Thruth", "PCA". **TODO** fix in `report_figures.ipynb` cell 11. |
+| Zoomed spectrogram figure | ❌ | x-axis labelled 10–300 s but shows a 10 s excerpt (frames 27500–28500); titles "Ground-Thruth", "PCA". Replaced by `paper_figures.py` (§9). |
 
 ### Template fallback (should be reported)
 The high-gamma template was appended to **428 of 1103 channels (39%)**:
 sub-01 50/127, sub-02 62/127, sub-03 17/127, sub-04 45/115, sub-05 7/60, sub-06 114/127 (90%), sub-07 7/127, sub-08 15/54, sub-09 60/117, sub-10 51/122.
-This is now in Methods and Limitations. Note that sub-06, where 90% of the HG oscillators are template copies, is also the participant with the smallest SSR gains.
+These are the numbers of the draft; with the 100 Hz notch the template is needed in 227 channels (21%, table in §2), which is what the paper now
+reports. Note that sub-06, where 90% of the HG oscillators are template copies, is also the participant with the smallest SSR gains.
 
 ---
 
@@ -112,7 +115,7 @@ All participants (`compare_filters.py`, notched SOMATA, outputs in `results/filt
 | | SSR HG oscillators (n = 1625) | SSR LF oscillators < 20 Hz (n = 2298) | Butterworth 70–170 Hz, causal | draft FIR |
 |---|---|---|---|---|
 | −3 dB bandwidth | median 56.5 Hz [IQR 30.6–82.0] (sub-01 narrowest: 21.7) | median 9.3 Hz [4.5–18.4] | 100 Hz | 100 Hz |
-| group delay | median 6.2 ms [4.5–11.4], 95th pct 18.6, max 28.8 | median 47.8 ms [29.1–104.4]; 22 oscillators < 3 Hz above 500 ms | 7.6–19.4 ms (7.7 at 120 Hz) | 199 ms |
+| group delay | median 6.2 ms [4.5–11.4], 95th pct 18.6, max 28.8 | median 47.8 ms [29.1–104.4]; 22 oscillators < 4 Hz above 500 ms | 7.6–19.4 ms (7.7 at 120 Hz) | 199 ms |
 
 * Lagged correlation SSR-HG amplitude vs bandpass HG envelope (mean over HG oscillators, then over participants): offline Verwoert
   r(0) = 0.61 (0.39–0.80), peak at 0 or −10 ms; buffered causal r(0) = 0.59, peak at 0 or −10 ms; draft causal FIR r(0) = 0.11, peak at +190/+200 ms.
@@ -207,7 +210,7 @@ setting) or (ii) matched effective windows. In a genuinely causal pipeline (caus
 Other sub-01 observations: low-frequency *amplitude* adds nothing; the HG + LP gain comes entirely from the phase features. Bandpass PAC
 (either form) adds nothing.
 
-SSR and matched-bandpass sets (with the 100 Hz notch): PENDING (SOMATA for sub-01 is running).
+SSR and matched-bandpass sets (with the 100 Hz notch): see the main analysis in §6.
 
 ---
 
@@ -231,10 +234,12 @@ SSR and matched-bandpass sets (with the 100 Hz notch): PENDING (SOMATA for sub-0
     Ray & Maunsell 2011, Giraud & Poeppel 2012, Proix 2022 (low- and cross-frequency iEEG features decode imagined speech: very relevant),
     Schalk 2007 (LMP), Tort 2010, Aru 2015, Beck 2018, Soulat 2022 (state-space PAC), Zrenner 2020, McIntosh & Sajda 2020,
     Kalman 1960, Anderson & Moore 1979, Wold 2001, Haufe 2014, Donoghue 2020.
-* Figures for sub-02…sub-10 spectrograms are referenced but not in the repo; they render as labelled placeholder boxes. Drop the PNGs into
-  `paper/images/` with the same names and they will be used.
+* The spectrogram figures of all participants are in `paper/images/` (§9). A figure included with `\figorplaceholder` renders as a labelled
+  box if its file is missing.
 
 ## 5. Where to run SOMATA and the comparisons
+
+*Written before the runs; all of them are finished and committed (§2, §6).*
 
 No SOMATA results were saved, and the 100 Hz notch requires a rerun anyway, so everything SSR-related starts from SOMATA. Measured costs on a 4-core cloud container:
 
@@ -246,8 +251,8 @@ No SOMATA results were saved, and the 100 Hz notch requires a rerun anyway, so e
 
 Options:
 1. **Many-core machine or cluster (recommended if available).** With 32–64 cores SOMATA takes ~1–2 h. On a cluster, use one array job per
-   participant: `python run_somata.py --pts sub-0X --n-jobs $NCPU`. Commit `somata_results/*.json` (small) so nobody has to rerun it. Then run
-   `python run_comparisons.py --sets all --n-comp nested` (also parallel over participants via `--pts`).
+   participant: `python scripts/run_somata.py --pts sub-0X --n-jobs $NCPU`. Commit `somata_results/*.json` (small) so nobody has to rerun it. Then run
+   `python scripts/run_comparisons.py --sets all --n-comp nested` (also parallel over participants via `--pts`).
 2. **This cloud session (running now).** `run_somata.py` is running here on 4 cores in the order sub-01, sub-05, sub-08, sub-02 … sub-10, writing
    into `somata_results/`. Expect ~1.7 h per 127-channel participant, ~15 h in total, followed by decoding. Results are committed as they finish.
    A long idle session may be reclaimed. The per-channel checkpoints make restarts cheap, but the checkpoints themselves are not committed.
@@ -322,7 +327,7 @@ per-participant spectrograms (all ten, ~250 kB each) and error-track correlation
 Predictions are recomputed with the per-fold n_comp of the nested runs and match the committed results exactly.
 
 ## 10. Open TODOs (in order of importance)
-1. SOMATA illustration figures (somata_example.png, likelihooda/b.png) are schematic and were not regenerated.
+1. SOMATA illustration figures (`somata_example.png`, `somata_likelihood_a/b.png`) are schematic and were not regenerated.
 2. Optional: extend the PLS grid down to 2 components for the HG-only sets; Kalman-smoother (offline) SSR as the non-causal
    SSR reference; LMP as a planned feature set in a confirmatory analysis.
 3. Forward-chaining stability analysis (train early, test later) if parameter stability is to be claimed strongly.
@@ -363,3 +368,29 @@ for high gamma, 8.1 ms with the low-pass branch (95th percentile 11.3 ms); stead
 is broad and lies between the two windows that were compared, so the 200 ms shift of the earlier bandpass
 features cost almost nothing on average. Within the main analysis the remaining timing difference between SSR
 and the buffered bandpass is about 10 ms.
+
+## 12. Restructuring of the repository
+
+The code was reorganised into a package, scripts, notebooks and tests. All numerical outputs of the scripts are identical to those of the
+previous version on synthetic recordings, the oscillator parameters of all participants are identical, and the committed results still give the
+same tables (checked by `tests/`).
+
+**Corrected in the manuscript**
+
+| Where | Was | Now | Source |
+|---|---|---|---|
+| Appendix B, channels that received the template | 50, 62, 17, 45, 7, 114, 7, 15, 60, 51 (draft) | 10, 23, 13, 8, 4, 98, 7, 14, 39, 11 (sum 227, as in Methods) | `get_initParams` |
+| Appendix B, description of the template frequencies | frequencies of the draft | current templates | `build_density_template` |
+| Results, oscillators with a delay above 500 ms | below 3 Hz | below 4 Hz (three lie at 3.2–3.5 Hz) | `results/filters/filter_summary_*.csv` |
+| Results, causal − offline HG, 95% CI | −0.007 to −0.001 | −0.006 to −0.001 | Table 3 |
+| Results, SSR amplitude + phase, past-only − ±200 ms | −0.012 | −0.011 | Table 3 |
+| Limitations, amplitude-only SSR − HG per participant | from −0.029 | from −0.030 | `results/all` |
+
+Figures 2 and 15 and Appendix C are now referred to in the text, and every figure appears before the references.
+
+**To check:** the text gives 0.095 ms (95th percentile 0.117 ms) for the streaming SSR update of sub-01; the saved benchmark
+(`results/timing/speed_sub-01.npy`) has 0.105 ms (0.142 ms). Both are single runs on a shared machine.
+
+**Images** were renamed to describe their content, e.g. `SSR_model_fits_all_subjects.png` → `ssr_model_fits.png`,
+`hyperparameter.png` → `pls_component_selection.png`, `sub-01_spectograms_vertical.png` → `spectrograms_sub-01.png`. Images that the paper
+does not use are in `paper/images/archive/`. Figure 4 (`compare_filters.py`) was redrawn from the same data with the colours of the other figures.
